@@ -1,6 +1,7 @@
 # Spec-first rule (CLAUDE.md, docs/DECISIONS.md D-044): a pull request that
 # changes firmware, build config, scripts or CI must also update
-# docs/SPEC.md or docs/DECISIONS.md, unless it has the docs-not-needed label.
+# docs/SPEC.md or docs/DECISIONS.md (added or modified, not deleted or moved
+# away; D-048), unless it has the docs-not-needed label.
 name: Docs check
 
 on:
@@ -28,7 +29,11 @@ jobs:
           changed=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")
           echo "Changed files:"; echo "$changed"
           code=$(echo "$changed" | grep -E '^(src/|platformio\.ini$|scripts/|\.github/workflows/)' || true)
-          docs=$(echo "$changed" | grep -E '^docs/(SPEC|DECISIONS)\.md$' || true)
+          # Deleted paths count as code changes above, but only added or modified
+          # files can satisfy the docs requirement (D-048): moving or deleting
+          # SPEC.md / DECISIONS.md is not an update.
+          updated=$(git diff --no-renames --diff-filter=d --name-only "$BASE_SHA...$HEAD_SHA")
+          docs=$(echo "$updated" | grep -E '^docs/(SPEC|DECISIONS)\.md$' || true)
           if [ -n "$code" ] && [ -z "$docs" ]; then
             echo "::error::This PR changes code but not docs/SPEC.md or docs/DECISIONS.md."
             echo "Update the spec first (see CLAUDE.md), or add the docs-not-needed label and explain why in the PR description."
