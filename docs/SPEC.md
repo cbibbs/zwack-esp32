@@ -149,7 +149,7 @@ Step 4 of the plan. Built, merged to `main` and checked on the board by Christop
 | 4 | AMOLED display and touch UI | Planning thread | Done: merged and checked on the board |
 | - | This spec and decision log | Spec thread | Written; kept up to date by every thread |
 
-Only one session builds or flashes at a time, because there is one USB port. The public GitHub repo [cbibbs/zwack-esp32](https://github.com/cbibbs/zwack-esp32) is the only source of truth (D-038, D-045), released under the MIT license; the Mac working copy is at `~/development/zwack-esp32`.
+Only one session builds or flashes at a time, because there is one USB port. The public GitHub repo [cbibbs/zwack-esp32](https://github.com/cbibbs/zwack-esp32) is the source of truth (D-038, D-045), released under the MIT license; the Mac's working copy is at `~/development/zwack-esp32`.
 
 ## 9. References
 
