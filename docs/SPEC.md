@@ -40,8 +40,8 @@ The board is plugged into the Mac by one USB-C cable, which powers it, flashes i
 ## 3. Software stack
 
 - PlatformIO project (`platformio.ini` + `src/`), not an Arduino IDE sketch.
-- Arduino framework on the `espressif32` platform (builds with Arduino-ESP32 core 3.x).
-- NimBLE-Arduino `^2.5.0` (2.x callback API). NimBLE 3.x changes the `onWrite` signature, so upgrading is a deliberate change.
+- Arduino framework on the `espressif32` platform 9.0.0, which resolves to Arduino-ESP32 core 4.0.0 (D-026).
+- NimBLE-Arduino `^2.5.0` (2.x callback API; currently resolves to 2.6.0). NimBLE 3.x changes the `onWrite` signature, so upgrading is a deliberate change.
 - Peripheral role only; central and observer roles are compiled out.
 - Arduino C++, not Rust.
 
@@ -120,8 +120,9 @@ Approved as step 4 of the plan, owned by the planning thread, starting after the
 
 - Show live watts, cadence, ERG target and grade on the AMOLED.
 - Touch controls to adjust power, so the serial console is optional.
-- Display, touch and PMU drivers live in separate files under `src/`, with small hooks into `setup()` and `loop()`. The UI reads and writes the shared simulator state (`SimState sim`, `currentPowerW()`) rather than duplicating it.
-- Library and platform choice is open (see Q-002 in DECISIONS.md).
+- The UI lives in `src/ui.h` and `src/ui.cpp`, compiled only when `-DZWACK_UI` is set, with small hooks into `setup()` and `loop()`. It reads the shared simulator state (`SimState sim`, `currentPowerW()`), and touch actions are sent as console commands through `handleCommand`, so serial and touch share one code path (D-029).
+- Touch pins match Waveshare's configuration; the CST9217 needs `setMirrorXY(true, true)` to line up with the display.
+- Libraries: GFX Library for Arduino 1.7.0 (CO5300 display) and SensorLib 0.3.4 (touch), on the stock platform (D-026). The UI is flashed and running; its code lands on a `display-ui` branch after Christopher checks it (D-028).
 
 ## 7. Acceptance criteria
 
@@ -141,7 +142,7 @@ Approved as step 4 of the plan, owned by the planning thread, starting after the
 | 1 | Port to Waveshare ESP32-S3 board | Build thread | Done |
 | 2 | Compile, flash, serial check on the Mac | Build thread | Done |
 | 3 | Zwift pairing and ride test | Build thread | Next |
-| 4 | AMOLED display and touch UI | Planning thread | Can start |
+| 4 | AMOLED display and touch UI | Planning thread | Flashed; waiting on Christopher's check |
 | - | This spec and decision log | Spec thread | Draft |
 
 Only one session builds or flashes at a time, because there is one USB port. The project lives at `~/development/zwack-esp32` on the Mac and is mirrored in the project files. It is also in the private GitHub repo [cbibbs/zwack-esp32](https://github.com/cbibbs/zwack-esp32) (D-024).
