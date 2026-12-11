@@ -252,5 +252,15 @@ protocol understanding to them:
 * [Berg0162/DirCon](https://github.com/Berg0162/DirCon): NimBLE-Arduino CPS +
   CSC + FTMS with a simulator mode, used as a protocol reference.
 
+### AI disclosure
+
+The firmware, the docs and the CI setup were written with Claude, an AI model
+from Anthropic, through Claude Code. Christopher Bibbs directed the work, made
+the design decisions (see [docs/DECISIONS.md](docs/DECISIONS.md)), and tested
+it on the hardware with Zwift. GitHub has no official "written with AI" flag,
+so this note is the disclosure. Most commits also show it: they are either
+authored by "Claude" or carry a `Co-Authored-By: Claude` trailer, which GitHub
+shows as a co-author.
+
 The specifications themselves are the Bluetooth SIG Fitness Machine Service 1.0,
 Cycling Power Service 1.1 and Device Information Service.
