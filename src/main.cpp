@@ -15,6 +15,9 @@
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 
+#include "power.h"
+#include "ui.h"
+
 // ---------------------------------------------------------------------------
 // Configuration
 // ---------------------------------------------------------------------------
@@ -599,6 +602,27 @@ void setup() {
   Serial.printf("Advertising as \"%s\" (FTMS 0x1826 + CPS 0x1818)\n", DEVICE_NAME);
   printHelp();
   printStatus();
+
+  // On-board display + touch (Waveshare AMOLED env only; no-op elsewhere).
+  // Touch actions arrive as console commands, so they go through handleCommand.
+  uiBegin(handleCommand);
+  // PWR hold 2 s = power off, BOOT = screen on/off (Waveshare env only).
+  powerBegin();
+}
+
+static void updateUi() {
+  UiState s;
+  s.connected      = server->getConnectedCount() > 0;
+  s.paused         = sim.paused;
+  s.powerW         = currentPowerW();
+  s.manualPowerW   = sim.manualPowerW;
+  s.ergFollow      = sim.ergFollow;
+  s.hasTargetPower = sim.hasTargetPower;
+  s.targetPowerW   = sim.targetPowerW;
+  s.cadenceRpm     = currentCadence();
+  s.speedKph       = currentSpeed();
+  s.gradePct       = sim.simGradePct100 / 100.0f;
+  uiLoop(s);
 }
 
 void loop() {
@@ -607,6 +631,8 @@ void loop() {
   static uint32_t lastStatus = 0;
 
   pollSerial();
+  powerLoop();
+  updateUi();
 
   uint32_t now = millis();
   if (now - lastSim >= SIM_TICK_MS) {
