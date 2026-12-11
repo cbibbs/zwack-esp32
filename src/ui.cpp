@@ -352,9 +352,10 @@ static void act(Hit h, const UiState& s) {
     case Hit::CadMinus:
     case Hit::CadPlus: {
       // Snap to the next multiple of the step: 83 -> 85 (+) or 80 (-).
-      int r = static_cast<int>(s.cadenceSetRpm + 0.5f);
-      if (h == Hit::CadPlus) r = (r / CADENCE_STEP_RPM + 1) * CADENCE_STEP_RPM;
-      else                   r = ((r + CADENCE_STEP_RPM - 1) / CADENCE_STEP_RPM - 1) * CADENCE_STEP_RPM;
+      // Uses the unrounded value, so 79.5 goes to 80 (+) and 80.25 to 80 (-).
+      float steps = s.cadenceSetRpm / CADENCE_STEP_RPM;
+      int r = (h == Hit::CadPlus ? static_cast<int>(floorf(steps)) + 1
+                                 : static_cast<int>(ceilf(steps)) - 1) * CADENCE_STEP_RPM;
       r = constrain(r, 0, CADENCE_MAX_RPM);
       snprintf(cmd, sizeof(cmd), "c %d", r);
       sendCommand(String(cmd));
