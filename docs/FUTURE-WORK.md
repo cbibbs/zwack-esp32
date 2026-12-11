@@ -41,10 +41,9 @@ single source of truth (D-038), and branch cleanup (D-039).
 
 ## Repository settings
 
-- **Branch protection on `main`.** Now that the repo is public (D-045), the
-  free plan offers branch protection and rulesets: require a PR, require the
-  Build check, require signed commits, block force-push and deletion. For a
-  one-person repo, CI on every PR covers most of the value.
+- **Stricter branch protection.** `main` blocks force-push and deletion and
+  requires the Build checks (D-046). Requiring signed commits or reviews was
+  left out: cloud-session commits are unsigned and the repo has one person.
 - **One merge style.** PRs 1 to 3 used merge commits. Squash merges would give
   one commit per feature on `main`, which reads well in release notes. Either is
   fine; pick one.
