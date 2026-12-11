@@ -182,7 +182,10 @@ static NimBLECharacteristic* ftmsControlPoint  = nullptr;
 static NimBLECharacteristic* ftmsStatus        = nullptr;
 static NimBLECharacteristic* cpMeasurement     = nullptr;
 
-static bool controlGranted = false;
+// FTMS control belongs to one connection at a time (the one that asked
+// first). Writes from any other connection get "Control Not Permitted".
+static const uint16_t NO_CONTROL_OWNER = 0xFFFF;  // not a valid conn handle
+static uint16_t controlOwner = NO_CONTROL_OWNER;
 
 // ---------------------------------------------------------------------------
 // Little-endian packing helpers
@@ -213,19 +216,25 @@ static void sendStatus(const uint8_t* payload, size_t len) {
   ftmsStatus->notify();
 }
 
-static uint8_t handleControlPoint(const uint8_t* d, size_t len) {
+static uint8_t handleControlPoint(const uint8_t* d, size_t len, uint16_t conn) {
   const uint8_t op = d[0];
 
+  // Only the connection that holds control may change anything.
+  if (controlOwner != NO_CONTROL_OWNER && controlOwner != conn) {
+    Serial.printf("[FTMS] Op 0x%02X refused: another client has control\n", op);
+    return CP_RESULT_NOT_PERMITTED;
+  }
+
   if (op == CP_REQUEST_CONTROL) {
-    controlGranted = true;
+    controlOwner = conn;
     Serial.println("[FTMS] Control requested -> granted");
     return CP_RESULT_SUCCESS;
   }
 
   // The spec requires Request Control first. Zwift always sends it, but some
   // apps skip it, so we grant control implicitly instead of refusing.
-  if (!controlGranted) {
-    controlGranted = true;
+  if (controlOwner == NO_CONTROL_OWNER) {
+    controlOwner = conn;
     Serial.println("[FTMS] Implicit control grant (app skipped Request Control)");
   }
 
@@ -327,7 +336,7 @@ class ControlPointCallbacks : public NimBLECharacteristicCallbacks {
     NimBLEAttValue v = c->getValue();
     if (v.size() == 0) return;
     uint8_t opCode = v.data()[0];
-    uint8_t result = handleControlPoint(v.data(), v.size());
+    uint8_t result = handleControlPoint(v.data(), v.size(), connInfo.getConnHandle());
     sendControlPointResponse(opCode, result);
   }
 };
@@ -337,15 +346,31 @@ class ControlPointCallbacks : public NimBLECharacteristicCallbacks {
 // ---------------------------------------------------------------------------
 class ServerCallbacks : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer* s, NimBLEConnInfo& connInfo) override {
+    // One client at a time. Advertising stops when a client connects and
+    // restarts only when no client is left (onDisconnect), so nobody nearby
+    // can join alongside Zwift and change the power it records, or fill the
+    // connection slots. This drops anything that still slips in. (The
+    // prebuilt NimBLE stack allows 3 connections; a build flag can't lower
+    // that, so the limit is enforced here.)
+    if (s->getConnectedCount() > 1) {
+      Serial.printf("[BLE] Refused extra connection from %s\n",
+                    connInfo.getAddress().toString().c_str());
+      s->disconnect(connInfo.getConnHandle());
+      return;
+    }
     Serial.printf("[BLE] Connected: %s\n", connInfo.getAddress().toString().c_str());
-    // Keep advertising so a second app (e.g. a phone companion) can also connect.
-    NimBLEDevice::startAdvertising();
   }
   void onDisconnect(NimBLEServer* s, NimBLEConnInfo& connInfo, int reason) override {
     Serial.printf("[BLE] Disconnected (reason 0x%02X)\n", reason);
-    if (s->getConnectedCount() == 0) {
-      controlGranted     = false;
+    if (connInfo.getConnHandle() == controlOwner) {
+      controlOwner       = NO_CONTROL_OWNER;
       sim.hasTargetPower = false;
+    }
+    // NimBLE has already dropped this peer from the count. Re-advertise only
+    // when nobody is left, so a refused extra client leaving doesn't reopen
+    // advertising while Zwift is connected. Not while powering off.
+    if (s->getConnectedCount() == 0 && !powerShuttingDown()) {
+      NimBLEDevice::startAdvertising();
     }
   }
 };
@@ -596,7 +621,9 @@ void setup() {
 
   server = NimBLEDevice::createServer();
   server->setCallbacks(new ServerCallbacks());
-  server->advertiseOnDisconnect(true);
+  // Re-advertising is done in ServerCallbacks::onDisconnect, and only when
+  // no client is left (one client at a time, D-034).
+  server->advertiseOnDisconnect(false);
 
   setupFtms();
   setupCps();

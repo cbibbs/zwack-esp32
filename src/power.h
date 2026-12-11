@@ -19,9 +19,12 @@ void powerLoop();
 int powerBatteryPercent();
 // True while the battery is charging (USB connected and not yet full).
 bool powerIsCharging();
+// True once a PWR-hold power-off has begun (BLE must not re-advertise).
+bool powerShuttingDown();
 #else
 inline void powerBegin() {}
 inline void powerLoop() {}
 inline int  powerBatteryPercent() { return -1; }
 inline bool powerIsCharging() { return false; }
+inline bool powerShuttingDown() { return false; }
 #endif
