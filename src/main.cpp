@@ -343,11 +343,11 @@ class ControlPointCallbacks : public NimBLECharacteristicCallbacks {
 class ServerCallbacks : public NimBLEServerCallbacks {
   void onConnect(NimBLEServer* s, NimBLEConnInfo& connInfo) override {
     // One client at a time. Advertising stops when a client connects and
-    // restarts when it leaves (advertiseOnDisconnect), so nobody nearby can
-    // join alongside Zwift and change the power it records, or fill the
+    // restarts only when no client is left (onDisconnect), so nobody nearby
+    // can join alongside Zwift and change the power it records, or fill the
     // connection slots. This drops anything that still slips in. (The
     // prebuilt NimBLE stack allows 3 connections; a build flag can't lower
-    // that, so the limit is enforced here and in loop().)
+    // that, so the limit is enforced here.)
     if (s->getConnectedCount() > 1) {
       Serial.printf("[BLE] Refused extra connection from %s\n",
                     connInfo.getAddress().toString().c_str());
@@ -361,6 +361,12 @@ class ServerCallbacks : public NimBLEServerCallbacks {
     if (connInfo.getConnHandle() == controlOwner) {
       controlOwner       = NO_CONTROL_OWNER;
       sim.hasTargetPower = false;
+    }
+    // NimBLE has already dropped this peer from the count. Re-advertise only
+    // when nobody is left, so a refused extra client leaving doesn't reopen
+    // advertising while Zwift is connected. Not while powering off.
+    if (s->getConnectedCount() == 0 && !powerShuttingDown()) {
+      NimBLEDevice::startAdvertising();
     }
   }
 };
@@ -611,7 +617,9 @@ void setup() {
 
   server = NimBLEDevice::createServer();
   server->setCallbacks(new ServerCallbacks());
-  server->advertiseOnDisconnect(true);
+  // Re-advertising is done in ServerCallbacks::onDisconnect, and only when
+  // no client is left (one client at a time, D-034).
+  server->advertiseOnDisconnect(false);
 
   setupFtms();
   setupCps();
@@ -655,12 +663,6 @@ void loop() {
   pollSerial();
   powerLoop();
   updateUi();
-
-  // advertiseOnDisconnect restarts advertising after any disconnect, even
-  // when a refused extra client leaves while Zwift is still connected.
-  if (server->getConnectedCount() > 0 && NimBLEDevice::getAdvertising()->isAdvertising()) {
-    NimBLEDevice::stopAdvertising();
-  }
 
   uint32_t now = millis();
   if (now - lastSim >= SIM_TICK_MS) {

@@ -42,6 +42,7 @@ static XPowersPMU pmu;
 static bool       pmuOk = false;
 static int        batteryPct = -1;
 static bool       charging   = false;
+static volatile bool shuttingDown = false;
 
 static bool pwrPressed() { return digitalRead(PIN_PWR_KEY) == HIGH; }
 
@@ -70,6 +71,7 @@ static void deepSleepUntilPwr() {
 }
 
 [[noreturn]] static void powerOff() {
+  shuttingDown = true;  // read by the BLE disconnect callback
   Serial.println("[PWR] Powering off");
   Serial.flush();
   uiShowMessage("Powering off");
@@ -185,5 +187,6 @@ void powerLoop() {
 
 int  powerBatteryPercent() { return batteryPct; }
 bool powerIsCharging() { return charging; }
+bool powerShuttingDown() { return shuttingDown; }
 
 #endif  // ZWACK_PMU
