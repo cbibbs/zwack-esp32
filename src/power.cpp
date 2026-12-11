@@ -36,9 +36,12 @@ static const uint32_t PMU_POLL_MS       = 100;
 static const uint32_t BOOT_DEBOUNCE_MS  = 30;
 static const uint32_t BOOT_SHORT_MAX_MS = 1000;  // longer presses are ignored
 static const uint32_t RELEASE_WAIT_MS   = 8000;
+static const uint32_t BATTERY_POLL_MS   = 5000;
 
 static XPowersPMU pmu;
 static bool       pmuOk = false;
+static int        batteryPct = -1;
+static bool       charging   = false;
 
 static bool pwrPressed() { return digitalRead(PIN_PWR_KEY) == HIGH; }
 
@@ -101,10 +104,17 @@ void powerBegin() {
   pmu.setIrqLevelTime(XPOWERS_AXP2101_IRQ_TIME_2S);   // long-press IRQ after 2 s
   pmu.setPowerKeyPressOnTime(XPOWERS_POWERON_128MS);  // short press powers on
   pmu.enableIRQ(XPOWERS_AXP2101_PKEY_LONG_IRQ);
+  // Battery: detection and voltage ADC. The built-in fuel gauge (percentage)
+  // is on by default after reset; XPowersLib 0.3.3 has no call to toggle it.
+  pmu.enableBattDetection();
+  pmu.enableBattVoltageMeasure();
   Serial.printf("[PWR] AXP2101 ready: VBUS %s, battery %s, hard-off after %d s\n",
                 pmu.isVbusIn() ? "in" : "out",
                 pmu.isBatteryConnect() ? "connected" : "none",
                 4 + 2 * pmu.getPowerKeyPressOffTime());
+  if (pmu.isBatteryConnect())
+    Serial.printf("[PWR] Battery %d%%, %u mV, %s\n", pmu.getBatteryPercent(),
+                  pmu.getBattVoltage(), pmu.isCharging() ? "charging" : "not charging");
 }
 
 static void pollPwr() {
@@ -152,9 +162,28 @@ static void pollBoot() {
   }
 }
 
+static void pollBattery() {
+  static uint32_t lastPoll = 0;
+  uint32_t now = millis();
+  if (!pmuOk || (lastPoll != 0 && now - lastPoll < BATTERY_POLL_MS)) return;
+  lastPoll = now ? now : 1;
+  if (!pmu.isBatteryConnect()) {
+    batteryPct = -1;
+    charging = false;
+    return;
+  }
+  int pct = pmu.getBatteryPercent();
+  batteryPct = pct < 0 ? -1 : constrain(pct, 0, 100);
+  charging = pmu.isCharging();
+}
+
 void powerLoop() {
   pollPwr();
   pollBoot();
+  pollBattery();
 }
+
+int  powerBatteryPercent() { return batteryPct; }
+bool powerIsCharging() { return charging; }
 
 #endif  // ZWACK_PMU

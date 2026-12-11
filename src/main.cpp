@@ -622,6 +622,8 @@ static void updateUi() {
   s.cadenceRpm     = currentCadence();
   s.speedKph       = currentSpeed();
   s.gradePct       = sim.simGradePct100 / 100.0f;
+  s.batteryPct     = powerBatteryPercent();
+  s.charging       = powerIsCharging();
   uiLoop(s);
 }
 
