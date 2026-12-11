@@ -6,7 +6,8 @@
 //
 // The UI never touches the simulator directly: main.cpp hands it a snapshot
 // each loop, and touch actions come back as the same text commands the serial
-// console accepts ("p 160", "e", "x"), so there is one code path for changes.
+// console accepts ("p 160", "c 90", "e", "x"), so there is one code path for
+// changes. Two pages, switched by swiping sideways: main (power) and cadence.
 #pragma once
 #include <Arduino.h>
 
@@ -19,6 +20,7 @@ struct UiState {
   bool  hasTargetPower; // the app sent an ERG target
   int   targetPowerW;
   float cadenceRpm;     // as reported (0 while paused)
+  float cadenceSetRpm;  // cadence the rider set (shown on the cadence page)
   float speedKph;       // as reported
   float gradePct;       // from sim mode
   int   batteryPct;     // 0-100 from the AXP2101 fuel gauge, -1 = no battery
