@@ -77,6 +77,43 @@ boot messages printed before that are lost (type `?` to see the status).
 The first build downloads the ESP32 toolchain and NimBLE-Arduino 2.x; that can
 take a few minutes.
 
+This GitHub repository is the only source of truth for the firmware. Build and
+flash from an up-to-date `main` (`git checkout main && git pull`) unless you are
+deliberately testing a branch.
+
+## Versions and releases
+
+The firmware version comes from git tags: `scripts/version.py` runs before
+every build and turns `git describe` into the version string, so a build of tag
+`v0.2.0` reports `0.2.0`, three commits later it reports `0.2.0-3-gabc1234`,
+and uncommitted changes add `-dirty`. The version is printed at boot and is the
+Firmware Revision that Zwift and nRF Connect read from Device Information.
+
+GitHub Actions (`.github/workflows/build.yml`) builds both environments on every
+push to `main` and every pull request, so a change that breaks `esp32dev` shows
+up as a failed check on the PR.
+
+To cut a release, tag `main` and push the tag:
+
+```bash
+git checkout main && git pull
+git tag -s v0.3.0 -m "v0.3.0"      # -s signs the tag, like the commits
+git push origin v0.3.0
+```
+
+The workflow then publishes a GitHub Release with, for each board, a single
+merged image plus the separate app, bootloader and partition images and their
+SHA-256 sums. To flash a merged image without PlatformIO
+(`pipx install esptool`):
+
+```bash
+esptool.py --chip esp32s3 --port /dev/cu.usbmodem1101 write_flash 0x0 \
+  zwack-esp32-v0.3.0-waveshare_s3_amoled_175c-merged.bin
+```
+
+Use `--chip esp32` and the `esp32dev` image for a classic ESP32 board. The same
+merged image can be built locally with `pio run -t mergebin`.
+
 ## Changing power, cadence and speed
 
 Open the monitor (`pio device monitor`) and type a command followed by Enter:
@@ -170,6 +207,11 @@ src/main.cpp     BLE services, Control Point handling, simulation, serial consol
 src/ui.h, ui.cpp  On-board AMOLED display + touch UI (Waveshare env only)
 src/power.h, power.cpp  PWR-button power-off, battery % (AXP2101) and BOOT screen toggle (Waveshare env only)
 docs/images/ui.png      Screen image used at the top of this README
+docs/SPEC.md, DECISIONS.md   Specification and decision log
+docs/FUTURE-WORK.md     Ideas not scheduled yet (build, release and repo housekeeping)
+scripts/version.py      Stamps the firmware version from git tags (pre-build)
+scripts/merge_bin.py    `mergebin` target: one flashable image for releases
+.github/workflows/build.yml  CI build of both environments; releases on vX.Y.Z tags
 ```
 
 Tunables (device name, notify interval, power/resistance ranges, wheel
