@@ -30,8 +30,14 @@ single source of truth (D-038), and branch cleanup (D-039).
 
 - Print `pio run -t size` in CI so flash and RAM growth show in the log (D-027
   tracks the ~10% flash use by hand).
-- Treat compiler warnings in `src/` as errors once the current warnings are
-  cleaned up.
+- Clean up the build warnings, then treat warnings in `src/` as errors. The
+  first CI run showed: `CORE_DEBUG_LEVEL` redefined (the platform already sets
+  it, so `-DCORE_DEBUG_LEVEL=1` in `platformio.ini` clashes; use
+  `build_unflags` or drop it) and `NimBLEService::start()` deprecated in
+  NimBLE 2.6 (`src/main.cpp`, three calls that now do nothing).
+- Move the workflow to the Node 24 releases of the GitHub actions
+  (`checkout`, `setup-python`, `cache`, `upload-artifact`,
+  `download-artifact`); runners already warn that Node 20 is deprecated.
 
 ## Repository settings
 
