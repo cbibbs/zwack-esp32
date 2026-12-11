@@ -47,7 +47,7 @@ The board is plugged into the Mac by one USB-C cable, which powers it, flashes i
 
 ## 4. BLE interface
 
-Advertised name: **ZwackESP32**. The primary advertisement carries the name, the FTMS and CPS service UUIDs, and FTMS Service Data (machine available, indoor bike type) so apps classify it as a trainer. It keeps advertising after a connection so a second client (for example nRF Connect on a phone) can connect too.
+Advertised name: **ZwackESP32**. The primary advertisement carries the name, the FTMS and CPS service UUIDs, and FTMS Service Data (machine available, indoor bike type) so apps classify it as a trainer. It accepts one client at a time: advertising stops while a client is connected and restarts when it disconnects. FTMS control belongs to the connection that requested it (or wrote first); Control Point writes from any other connection get Control Not Permitted (0x05). See D-034.
 
 ### 4.1 Fitness Machine Service (FTMS), 0x1826
 
