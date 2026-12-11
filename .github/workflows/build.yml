@@ -1,0 +1,102 @@
+# Builds both PlatformIO environments on every push to main and every pull
+# request. Pushing a vX.Y.Z tag also publishes a GitHub Release with the
+# firmware images for both boards.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Same PlatformIO Core as the Mac build (docs/DECISIONS.md D-035).
+  PLATFORMIO_VERSION: "6.2.0"
+
+jobs:
+  build:
+    name: Build ${{ matrix.env }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        env: [waveshare_s3_amoled_175c, esp32dev]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tags are needed for the firmware version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache PlatformIO toolchains and libraries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio/.cache
+            ~/.platformio/packages
+            ~/.platformio/platforms
+            .pio/libdeps
+          key: pio-${{ runner.os }}-${{ matrix.env }}-${{ hashFiles('platformio.ini') }}
+
+      - name: Install PlatformIO
+        run: pip install "platformio==${PLATFORMIO_VERSION}"
+
+      - name: Build
+        run: pio run -e ${{ matrix.env }}
+
+      - name: Merge into one flashable image
+        run: pio run -e ${{ matrix.env }} -t mergebin
+
+      - name: Collect images
+        run: |
+          version="$(git describe --tags --always --match 'v[0-9]*')"
+          build=".pio/build/${{ matrix.env }}"
+          prefix="zwack-esp32-${version}-${{ matrix.env }}"
+          mkdir -p dist
+          cp "$build/firmware-merged.bin" "dist/${prefix}-merged.bin"
+          cp "$build/firmware.bin"        "dist/${prefix}-app.bin"
+          cp "$build/bootloader.bin"      "dist/${prefix}-bootloader.bin"
+          cp "$build/partitions.bin"      "dist/${prefix}-partitions.bin"
+          (cd dist && sha256sum *.bin > "${prefix}.sha256")
+          ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.env }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "ZwackESP32 $GITHUB_REF_NAME" \
+            --generate-notes
