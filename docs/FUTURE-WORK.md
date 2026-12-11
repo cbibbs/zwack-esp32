@@ -60,6 +60,16 @@ characteristic to a device that nearby phones can connect to. The 16 MB
 partition table (`default_16MB.csv`) already has two app slots, so OTA stays
 possible later without repartitioning. If it comes back, record the decision.
 
+## Runtime device name (D-041)
+
+Christopher wants the BLE device name changeable at runtime, once everything
+else is settled. A likely shape: a serial command (for example `n MyTrainer`)
+that saves the name to NVS (`Preferences`) and restarts advertising, with
+"ZwackESP32" as the default. The name must fit the primary advertisement:
+flags, the 16-bit UUID list and the FTMS service data use 16 bytes, leaving
+room for a name of up to 13 characters before it would need to move to the
+scan response.
+
 ## Documentation fixes
 
 - README "Build and flash": lead with `pipx install platformio` (brew was
