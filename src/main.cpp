@@ -24,7 +24,11 @@
 static const char* DEVICE_NAME      = "ZwackESP32";
 static const char* MANUFACTURER     = "Zwack DIY";
 static const char* MODEL_NUMBER     = "ZwackESP32-1";
-static const char* FIRMWARE_VERSION = "0.1.0";
+// Set from the latest git tag at build time by scripts/version.py.
+#ifndef ZWACK_VERSION
+#define ZWACK_VERSION "0.0.0-dev"
+#endif
+static const char* FIRMWARE_VERSION = ZWACK_VERSION;
 
 static const uint32_t NOTIFY_INTERVAL_MS = 1000;  // FTMS + CPS notification period
 static const uint32_t SIM_TICK_MS        = 50;    // crank/wheel simulation step
