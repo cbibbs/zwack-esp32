@@ -31,7 +31,7 @@ See [SPEC.md](SPEC.md) for the resulting design.
 | D-021 | Display/touch/PMU drivers go in separate `src/` files with small hooks into `setup()`/`loop()`, sharing `SimState sim` | Keeps the BLE core readable and avoids a second copy of simulator state | 2026-12-11 | Proposed |
 | D-022 | Keep the spec and decision log in `docs/` next to the firmware | Decisions stay with the code they describe | 2026-12-11 | Active |
 | D-023 | Grade and resistance will not change simulated power or speed | Christopher's answer to Q-003: keep the numbers predictable for testing | 2026-12-11 | Active |
-| D-024 | Put the project in a private GitHub repo | Christopher's answer to Q-005. Repo: https://github.com/cbibbs/zwack-esp32 (private), initial commit 1f4da45 | 2026-12-11 | Active |
+| D-024 | Put the project in a private GitHub repo | Christopher's answer to Q-005. Repo: https://github.com/cbibbs/zwack-esp32 (private), initial commit 1f4da45 | 2026-12-11 | Superseded by D-045 |
 | D-025 | No control path beyond serial and the on-board touch UI (no Wi-Fi/HTTP, no phone app) | Christopher's answer to Q-006 | 2026-12-11 | Active |
 | D-026 | Stay on the stock `espressif32` platform (9.0.0) for the display UI; no pioarduino | It already resolves to Arduino-ESP32 core 4.0.0, GFX Library for Arduino 1.7.0, SensorLib 0.3.4 and NimBLE-Arduino 2.6.0 (within `^2.5.0`), and `esp32dev` still builds. Answers Q-002 | 2026-12-11 | Active |
 | D-027 | Keep the 16 MB flash layout | With the UI the S3 build is 656 KB, about 10% of the 6.25 MB app partition, and there are no image assets. Answers Q-004; confirms D-008 | 2026-12-11 | Active |
@@ -52,6 +52,8 @@ See [SPEC.md](SPEC.md) for the resulting design.
 | D-042 | Credit zwack, fitsim, ESP32-FTMS-Bike and DirCon in a README Acknowledgements section instead of marking the repo as a GitHub fork | The code was written from scratch using them only as protocol references (D-018), so a fork link would be misleading; Christopher asked for proper attribution | 2026-12-11 | Active |
 | D-043 | Disclose AI authorship in a README "AI disclosure" note under Acknowledgements, and keep Claude authorship / `Co-Authored-By` trailers on AI-written commits | Christopher wants it disclosed; GitHub has no official AI-authorship flag | 2026-12-11 | Active |
 | D-044 | Spec-first workflow: every change updates `docs/SPEC.md` (and `D-xxx`/`Q-xxx` rows) before the code, then the README and other docs; stale docs count as bugs. Written down in `CLAUDE.md`, prompted by a PR template checklist, and enforced by a CI check (`docs-check.yml`) that fails a PR that changes `src/`, `platformio.ini`, `scripts/` or workflows without touching SPEC or DECISIONS, unless it has the `docs-not-needed` label | Christopher asked that changes always start with the spec and that documentation never be stale | 2026-12-11 | Active |
+| D-045 | Make the GitHub repo public under the MIT license (`LICENSE`, copyright Christopher Bibbs) | Christopher wants to show the project to friends. MIT is permissive and matches zwack. A full-history check found no secrets; the only personal data is Christopher's name and the email address in his commit metadata, which he accepted (history not rewritten, since that would break the signed commits and the v0.2.0 tag). Side effects: GitHub Actions minutes become free and unlimited (D-035's 2,000-minute budget no longer applies) and branch protection / rulesets become available on the free plan | 2026-12-11 | Active |
+| D-046 | Protect `main` once public: block force-push and deletion, and require the two Build checks (`Build esp32dev`, `Build waveshare_s3_amoled_175c`) to pass before merging. No required reviews (one-person repo, PRs merged by Claude on Christopher's ask) and no required signed commits (cloud-session commits are unsigned) | Christopher asked to act on GitHub's warning about force-pushes to `main`. The Build workflow runs on every PR with no path filter, so docs-only PRs aren't blocked | 2026-12-11 | Active |
 
 ## Open questions
 
@@ -61,6 +63,6 @@ See [SPEC.md](SPEC.md) for the resulting design.
 | Q-002 | Which platform and libraries for the display/touch UI? | Resolved 2026-12-11: stock espressif32 9.0.0, no pioarduino (D-026) | Planning thread |
 | Q-003 | Should grade or resistance ever change the simulated power or speed? | Resolved 2026-12-11: no (D-023) | Christopher |
 | Q-004 | Is 16 MB of flash enough long term, or is a 32 MB layout worth the effort? | Resolved 2026-12-11: keep 16 MB (D-027) | Planning thread |
-| Q-005 | Should the project go into a GitHub repo? | Resolved 2026-12-11: yes, private repo (D-024) | Christopher |
+| Q-005 | Should the project go into a GitHub repo? | Resolved 2026-12-11: yes, private repo (D-024); made public 2026-12-11 (D-045) | Christopher |
 | Q-006 | Is any other control path wanted (HTTP/Wi-Fi like fitsim, or a phone app)? | Resolved 2026-12-11: no (D-025) | Christopher |
 | Q-007 | Should the device name or DIS strings be configurable at runtime? | Resolved 2026-12-11: yes for the device name, later (D-041) | Christopher |
