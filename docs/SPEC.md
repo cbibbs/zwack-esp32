@@ -141,7 +141,7 @@ Approved as step 4 of the plan, owned by the planning thread, starting after the
 |---|---|---|---|
 | 1 | Port to Waveshare ESP32-S3 board | Build thread | Done |
 | 2 | Compile, flash, serial check on the Mac | Build thread | Done |
-| 3 | Zwift pairing and ride test | Build thread | Next |
+| 3 | Zwift pairing and ride test | Build thread | Done: Zwift detects and rides with it |
 | 4 | AMOLED display and touch UI | Planning thread | Flashed; waiting on Christopher's check |
 | - | This spec and decision log | Spec thread | Draft |
 

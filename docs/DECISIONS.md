@@ -42,7 +42,7 @@ See [SPEC.md](SPEC.md) for the resulting design.
 
 | # | Question | Notes | Owner |
 |---|---|---|---|
-| Q-001 | Does the firmware compile, flash and pair as expected? | Partly resolved 2026-12-11: both envs compile with no changes (PlatformIO 6.2.0, Arduino-ESP32 core 4.0.0 on espressif32 9.0.0, see D-026; S3 env 10.5% RAM, 8.6% flash), it flashed over /dev/cu.usbmodem1101, and the serial commands work. Known harmless warnings: `NimBLEService::start()` is deprecated (a no-op in NimBLE 2.x) and `CORE_DEBUG_LEVEL` is redefined. Still open: the Zwift pairing and ride test (step 3) | Build thread |
+| Q-001 | Does the firmware compile, flash and pair as expected? | Resolved 2026-12-11: both envs compile with no changes (PlatformIO 6.2.0, Arduino-ESP32 core 4.0.0 on espressif32 9.0.0, see D-026; S3 env 10.5% RAM, 8.6% flash), it flashed over /dev/cu.usbmodem1101, and the serial commands work. Known harmless warnings: `NimBLEService::start()` is deprecated (a no-op in NimBLE 2.x) and `CORE_DEBUG_LEVEL` is redefined. Christopher confirmed Zwift detects and rides with the simulated trainer (step 3). ERG-follow and grade behaviour (acceptance criteria 6 and 7) not yet explicitly checked | Build thread |
 | Q-002 | Which platform and libraries for the display/touch UI? | Resolved 2026-12-11: stock espressif32 9.0.0, no pioarduino (D-026) | Planning thread |
 | Q-003 | Should grade or resistance ever change the simulated power or speed? | Resolved 2026-12-11: no (D-023) | Christopher |
 | Q-004 | Is 16 MB of flash enough long term, or is a 32 MB layout worth the effort? | Resolved 2026-12-11: keep 16 MB (D-027) | Planning thread |
