@@ -21,6 +21,8 @@ struct UiState {
   float cadenceRpm;     // as reported (0 while paused)
   float speedKph;       // as reported
   float gradePct;       // from sim mode
+  int   batteryPct;     // 0-100 from the AXP2101 fuel gauge, -1 = no battery
+  bool  charging;       // battery is charging (USB in)
 };
 
 using UiCommandFn = void (*)(String);

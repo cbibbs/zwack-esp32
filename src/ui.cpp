@@ -8,6 +8,7 @@
 // Screen layout (round display, centre 233,233):
 //
 //                 CONNECTED / ADVERTISING
+//                       [###] 87%
 //                     ERG target 200 W
 //        ( - )            250             ( + )
 //                          W
@@ -148,6 +149,39 @@ static void pillButton(const Button& b, const char* label, bool active, uint16_t
   }
 }
 
+// Battery icon + percentage, centred on (cx, cy), text size 2 like rpm / km/h.
+// Fill: green, orange below 30 %, red below 15 %, cyan with a bolt while
+// charging. pct < 0 (no battery fitted) shows a grey "USB".
+static void batteryGauge(int pct, bool charging, int16_t cx, int16_t cy) {
+  char label[8];
+  bool have = pct >= 0;
+  if (have) snprintf(label, sizeof(label), "%d%%", pct);
+  else      strcpy(label, "USB");
+  uint16_t outline = have ? C_WHITE : C_GREY;
+  uint16_t fill = C_GREEN;
+  if (pct < 30) fill = C_ORANGE;
+  if (pct < 15) fill = C_RED;
+  if (charging) fill = C_CYAN;
+
+  const int16_t iw = 30, ih = 16, gap = 8;
+  int16_t tw = static_cast<int16_t>(strlen(label)) * 12 - 2;
+  int16_t x0 = cx - (iw + 3 + gap + tw) / 2;
+  int16_t iy = cy - ih / 2;
+  canvas->drawRoundRect(x0, iy, iw, ih, 3, outline);
+  canvas->drawRoundRect(x0 + 1, iy + 1, iw - 2, ih - 2, 2, outline);
+  canvas->fillRect(x0 + iw, iy + 5, 3, 6, outline);  // terminal nub
+  if (have) {
+    int16_t fw = static_cast<int16_t>(((iw - 6) * constrain(pct, 0, 100) + 50) / 100);
+    if (fw > 0) canvas->fillRect(x0 + 3, iy + 3, fw, ih - 6, fill);
+    if (charging) {  // lightning bolt
+      int16_t mx = x0 + iw / 2;
+      canvas->fillTriangle(mx + 3, iy + 1, mx - 4, cy + 1, mx + 2, cy + 1, C_WHITE);
+      canvas->fillTriangle(mx - 3, iy + ih - 2, mx + 4, cy - 1, mx - 2, cy - 1, C_WHITE);
+    }
+  }
+  textCentered(label, x0 + iw + 3 + gap + tw / 2, cy, 2, outline);
+}
+
 static void roundButton(int16_t cx, int16_t cy, const char* label, bool pressed) {
   if (pressed) canvas->fillCircle(cx, cy, 46, C_DARK);
   canvas->drawCircle(cx, cy, 46, C_GREY);
@@ -168,11 +202,14 @@ static void render(const UiState& s) {
   textCentered(s.connected ? "CONNECTED" : "ADVERTISING", 233, 62, 3,
                s.connected ? C_GREEN : C_GREY);
 
+  // Battery, just under the connection status
+  batteryGauge(s.batteryPct, s.charging, 233, 94);
+
   // ERG line (only when the app has sent a target)
   bool ergDriving = s.ergFollow && s.hasTargetPower && !s.paused;
   if (s.hasTargetPower) {
     snprintf(buf, sizeof(buf), "ERG target %d W", s.targetPowerW);
-    textCentered(buf, 233, 112, 3, s.ergFollow ? C_ORANGE : C_GREY);
+    textCentered(buf, 233, 124, 3, s.ergFollow ? C_ORANGE : C_GREY);
   }
 
   // Big power number: orange when it's following ERG, red-ish when paused
@@ -302,7 +339,8 @@ static bool sameState(const UiState& a, const UiState& b) {
          a.hasTargetPower == b.hasTargetPower && a.targetPowerW == b.targetPowerW &&
          static_cast<int>(a.cadenceRpm) == static_cast<int>(b.cadenceRpm) &&
          static_cast<int>(a.speedKph * 10) == static_cast<int>(b.speedKph * 10) &&
-         static_cast<int>(a.gradePct * 10) == static_cast<int>(b.gradePct * 10);
+         static_cast<int>(a.gradePct * 10) == static_cast<int>(b.gradePct * 10) &&
+         a.batteryPct == b.batteryPct && a.charging == b.charging;
 }
 
 void uiLoop(const UiState& s) {

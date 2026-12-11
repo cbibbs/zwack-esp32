@@ -1,5 +1,9 @@
 # ZwackESP32
 
+<p align="center">
+  <img src="docs/images/ui.png" width="380" alt="ZwackESP32 on-board display: connection status, battery, ERG target, power with - / + buttons, cadence, grade, speed, and ERG / PAUSE toggles">
+</p>
+
 ESP32 firmware that pretends to be a BLE smart trainer. Zwift (or TrainerRoad,
 MyWhoosh, Rouvy, nRF Connect...) sees a device called **ZwackESP32** that it can
 read power, cadence and speed from and send ERG / resistance / grade commands to.
@@ -111,8 +115,10 @@ the power yourself.
 On the Waveshare ESP32-S3-Touch-AMOLED-1.75C the round AMOLED screen shows the
 simulator's state and lets you control it without a laptop:
 
-* **Top:** connection status (`ADVERTISING` / `CONNECTED`) and, once Zwift has
-  sent one, the ERG target power.
+* **Top:** connection status (`ADVERTISING` / `CONNECTED`), the battery
+  charge in percent with a battery icon (green; orange below 30 %, red below
+  15 %, cyan with a bolt while charging; `USB` when no battery is fitted), and,
+  once Zwift has sent one, the ERG target power.
 * **Centre:** the power being reported, in large digits: orange when it's
   following the ERG target, red when paused.
 * **Below that:** cadence, grade and speed.
@@ -162,7 +168,8 @@ notifications on Indoor Bike Data shows the values ticking.
 platformio.ini   Waveshare S3 (default) + esp32dev environments, NimBLE dependency, monitor settings
 src/main.cpp     BLE services, Control Point handling, simulation, serial console
 src/ui.h, ui.cpp  On-board AMOLED display + touch UI (Waveshare env only)
-src/power.h, power.cpp  PWR-button power-off (AXP2101) and BOOT screen toggle (Waveshare env only)
+src/power.h, power.cpp  PWR-button power-off, battery % (AXP2101) and BOOT screen toggle (Waveshare env only)
+docs/images/ui.png      Screen image used at the top of this README
 ```
 
 Tunables (device name, notify interval, power/resistance ranges, wheel
