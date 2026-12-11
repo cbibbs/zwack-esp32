@@ -136,7 +136,7 @@ Step 4 of the plan. Built, merged to `main` and checked on the board by Christop
 4. nRF Connect sees "ZwackESP32" with FTMS, CPS and DIS, and Indoor Bike Data notifications tick at 1 Hz.
 5. Zwift pairs it as Power Source, Controllable and Cadence. Changing `p` changes avatar speed within a couple of seconds.
 6. In a Zwift ERG workout, the reported power follows the target with ERG-follow on, and the manual value with it off.
-7. In free ride, grade changes arrive and are logged.
+7. In free ride, grade changes arrive and are logged. (All of 1 to 8 verified on 2026-12-11.)
 8. (Step 4) The display shows live values and touch changes power, without breaking 1 to 7.
 
 ## 8. Plan and ownership
