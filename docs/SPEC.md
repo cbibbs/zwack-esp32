@@ -40,7 +40,7 @@ The board is plugged into the Mac by one USB-C cable, which powers it, flashes i
 ## 3. Software stack
 
 - PlatformIO project (`platformio.ini` + `src/`), not an Arduino IDE sketch.
-- Arduino framework on the `espressif32` platform.
+- Arduino framework on the `espressif32` platform (builds with Arduino-ESP32 core 3.x).
 - NimBLE-Arduino `^2.5.0` (2.x callback API). NimBLE 3.x changes the `onWrite` signature, so upgrading is a deliberate change.
 - Peripheral role only; central and observer roles are compiled out.
 - Arduino C++, not Rust.
@@ -139,12 +139,12 @@ Approved as step 4 of the plan, owned by the planning thread, starting after the
 | Step | Work | Owner | Status (2026-12-11) |
 |---|---|---|---|
 | 1 | Port to Waveshare ESP32-S3 board | Build thread | Done |
-| 2 | Compile, flash, serial check on the Mac | Build thread | In progress (Remote Control) |
-| 3 | Zwift pairing and ride test | Build thread | After step 2 |
-| 4 | AMOLED display and touch UI | Planning thread | After step 2 |
+| 2 | Compile, flash, serial check on the Mac | Build thread | Done |
+| 3 | Zwift pairing and ride test | Build thread | Next |
+| 4 | AMOLED display and touch UI | Planning thread | Can start |
 | - | This spec and decision log | Spec thread | Draft |
 
-Only one session builds or flashes at a time, because there is one USB port. The project lives at `~/development/zwack-esp32` on the Mac and is mirrored in the project files. It will also go into a private GitHub repo (D-024).
+Only one session builds or flashes at a time, because there is one USB port. The project lives at `~/development/zwack-esp32` on the Mac and is mirrored in the project files. It is also in the private GitHub repo [cbibbs/zwack-esp32](https://github.com/cbibbs/zwack-esp32) (D-024).
 
 ## 9. References
 

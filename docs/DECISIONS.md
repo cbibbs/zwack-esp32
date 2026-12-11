@@ -31,15 +31,15 @@ See [SPEC.md](SPEC.md) for the resulting design.
 | D-021 | Display/touch/PMU drivers go in separate `src/` files with small hooks into `setup()`/`loop()`, sharing `SimState sim` | Keeps the BLE core readable and avoids a second copy of simulator state | 2026-12-11 | Proposed |
 | D-022 | Keep the spec and decision log in `docs/` next to the firmware | Decisions stay with the code they describe | 2026-12-11 | Active |
 | D-023 | Grade and resistance will not change simulated power or speed | Christopher's answer to Q-003: keep the numbers predictable for testing | 2026-12-11 | Active |
-| D-024 | Put the project in a private GitHub repo | Christopher's answer to Q-005; build thread pushes it after the flash so it doesn't collide with build work | 2026-12-11 | Active |
+| D-024 | Put the project in a private GitHub repo | Christopher's answer to Q-005. Repo: https://github.com/cbibbs/zwack-esp32 (private), initial commit 1f4da45 | 2026-12-11 | Active |
 | D-025 | No control path beyond serial and the on-board touch UI (no Wi-Fi/HTTP, no phone app) | Christopher's answer to Q-006 | 2026-12-11 | Active |
 
 ## Open questions
 
 | # | Question | Notes | Owner |
 |---|---|---|---|
-| Q-001 | Does the firmware compile, flash and pair as expected? | Waiting on the build thread's Remote Control run (step 2) and the Zwift test (step 3). The code was syntax-checked and its NimBLE calls checked against the 2.5.0 headers, but it hasn't been compiled yet | Build thread |
-| Q-002 | Which platform and libraries for the display/touch UI? | Waveshare's examples use Arduino-ESP32 core 3.x with GFX_Library_for_Arduino (CO5300), SensorLib (CST9217) and XPowersLib (AXP2101). PlatformIO's stock `espressif32` ships core 2.x, so this may mean moving to the pioarduino platform, which could affect the NimBLE build | Planning thread |
+| Q-001 | Does the firmware compile, flash and pair as expected? | Partly resolved 2026-12-11: both envs compile with no changes (PlatformIO 6.2.0, Arduino-ESP32 core 3.x; S3 env 10.5% RAM, 8.6% flash), it flashed over /dev/cu.usbmodem1101, and the serial commands work. Known harmless warnings: `NimBLEService::start()` is deprecated (a no-op in NimBLE 2.x) and `CORE_DEBUG_LEVEL` is redefined. Still open: the Zwift pairing and ride test (step 3) | Build thread |
+| Q-002 | Which platform and libraries for the display/touch UI? | Waveshare's examples use Arduino-ESP32 core 3.x with GFX_Library_for_Arduino (CO5300), SensorLib (CST9217) and XPowersLib (AXP2101). The build log shows the current platform already uses Arduino-ESP32 core 3.x, so a platform switch may not be needed | Planning thread |
 | Q-003 | Should grade or resistance ever change the simulated power or speed? | Resolved 2026-12-11: no (D-023) | Christopher |
 | Q-004 | Is 16 MB of flash enough long term, or is a 32 MB layout worth the effort? | Only matters if assets for the UI grow large; PSRAM is available for frame buffers | Planning thread |
 | Q-005 | Should the project go into a GitHub repo? | Resolved 2026-12-11: yes, private repo (D-024) | Christopher |
