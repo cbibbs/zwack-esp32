@@ -237,9 +237,20 @@ scripts/merge_bin.py    `mergebin` target: one flashable image for releases
 Tunables (device name, notify interval, power/resistance ranges, wheel
 circumference) are constants at the top of `src/main.cpp`.
 
-## Protocol references
+## Acknowledgements
 
-* Bluetooth SIG Fitness Machine Service 1.0 and Cycling Power Service 1.1 specs
-* [michidk/fitsim](https://github.com/michidk/fitsim),
-  [Rafaday/ESP32-FTMS-Bike](https://github.com/Rafaday/ESP32-FTMS-Bike),
-  [Berg0162/DirCon](https://github.com/Berg0162/DirCon) (protocol behaviour only)
+ZwackESP32 is written from scratch, so it isn't a GitHub fork of any of these
+projects and contains none of their code. It owes its idea and much of its
+protocol understanding to them:
+
+* [paixaop/zwack](https://github.com/paixaop/zwack): the original Node.js BLE
+  trainer simulator this project is named after and ports to the ESP32.
+* [michidk/fitsim](https://github.com/michidk/fitsim): Rust/embassy FTMS + CPS
+  simulator, used as a protocol reference.
+* [Rafaday/ESP32-FTMS-Bike](https://github.com/Rafaday/ESP32-FTMS-Bike):
+  Arduino FTMS bike, used as a protocol reference.
+* [Berg0162/DirCon](https://github.com/Berg0162/DirCon): NimBLE-Arduino CPS +
+  CSC + FTMS with a simulator mode, used as a protocol reference.
+
+The specifications themselves are the Bluetooth SIG Fitness Machine Service 1.0,
+Cycling Power Service 1.1 and Device Information Service.

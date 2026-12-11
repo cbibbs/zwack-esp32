@@ -49,6 +49,7 @@ See [SPEC.md](SPEC.md) for the resulting design.
 | D-039 | Delete merged branches and have GitHub delete head branches automatically on merge | Merged branches had piled up after four PRs | 2026-12-11 | Active |
 | D-040 | Ideas from the DevOps review that weren't done now (exact version pins, branch protection, OTA, doc fixes and more) are kept in `docs/FUTURE-WORK.md` | Christopher asked for them as a list of future work, not changes now | 2026-12-11 | Active |
 | D-041 | Make the BLE device name changeable at runtime, as a nice-to-have once everything else is settled | Christopher's answer to Q-007. Tracked in `docs/FUTURE-WORK.md` | 2026-12-11 | Deferred |
+| D-042 | Credit zwack, fitsim, ESP32-FTMS-Bike and DirCon in a README Acknowledgements section instead of marking the repo as a GitHub fork | The code was written from scratch using them only as protocol references (D-018), so a fork link would be misleading; Christopher asked for proper attribution | 2026-12-11 | Active |
 
 ## Open questions
 
