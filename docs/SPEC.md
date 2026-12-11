@@ -123,6 +123,7 @@ Approved as step 4 of the plan, owned by the planning thread, starting after the
 - The UI lives in `src/ui.h` and `src/ui.cpp`, compiled only when `-DZWACK_UI` is set, with small hooks into `setup()` and `loop()`. It reads the shared simulator state (`SimState sim`, `currentPowerW()`), and touch actions are sent as console commands through `handleCommand`, so serial and touch share one code path (D-029).
 - Touch pins match Waveshare's configuration; the CST9217 needs `setMirrorXY(true, true)` to line up with the display.
 - Libraries: GFX Library for Arduino 1.7.0 (CO5300 display) and SensorLib 0.3.4 (touch), on the stock platform (D-026). The UI is flashed and running; its code lands on a `display-ui` branch after Christopher checks it (D-028).
+- Physical buttons (D-030): hold PWR 2 s to power off through the AXP2101 (short PWR press powers on); a short BOOT press turns the screen off and on, and touch is ignored while it's off. Lives in `src/power.h`/`src/power.cpp`, compiled only with `-DZWACK_PMU`.
 
 ## 7. Acceptance criteria
 

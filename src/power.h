@@ -1,0 +1,19 @@
+// Board buttons and power for ZwackESP32 (Waveshare ESP32-S3-Touch-AMOLED-1.75C).
+//
+//   PWR  held 2 s  -> power off (AXP2101 shutdown; a short PWR press powers on)
+//   BOOT short     -> screen on/off
+//
+// Built only when ZWACK_PMU is defined (the Waveshare env). On other boards
+// these calls compile to no-ops, so main.cpp needs no #ifdefs of its own.
+#pragma once
+
+#ifdef ZWACK_PMU
+// Call once from setup(), after uiBegin() (touch has already started the
+// shared I2C bus on SDA 15 / SCL 14; the PMU joins it).
+void powerBegin();
+// Call every loop(): polls the PWR and BOOT buttons.
+void powerLoop();
+#else
+inline void powerBegin() {}
+inline void powerLoop() {}
+#endif

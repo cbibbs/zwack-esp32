@@ -15,6 +15,7 @@
 #include <Arduino.h>
 #include <NimBLEDevice.h>
 
+#include "power.h"
 #include "ui.h"
 
 // ---------------------------------------------------------------------------
@@ -605,6 +606,8 @@ void setup() {
   // On-board display + touch (Waveshare AMOLED env only; no-op elsewhere).
   // Touch actions arrive as console commands, so they go through handleCommand.
   uiBegin(handleCommand);
+  // PWR hold 2 s = power off, BOOT = screen on/off (Waveshare env only).
+  powerBegin();
 }
 
 static void updateUi() {
@@ -628,6 +631,7 @@ void loop() {
   static uint32_t lastStatus = 0;
 
   pollSerial();
+  powerLoop();
   updateUi();
 
   uint32_t now = millis();

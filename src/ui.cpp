@@ -97,6 +97,7 @@ static Arduino_Canvas*  canvas = nullptr;  // full-frame buffer in PSRAM, flushe
 static TouchDrvCST92xx  touch;
 static bool             touchOk = false;
 static UiCommandFn      sendCommand = nullptr;
+static bool             screenOn    = true;
 
 // ---------------------------------------------------------------------------
 // Hit areas
@@ -305,7 +306,7 @@ static bool sameState(const UiState& a, const UiState& b) {
 }
 
 void uiLoop(const UiState& s) {
-  if (!canvas) return;
+  if (!canvas || !screenOn) return;
   pollTouch(s);
 
   static uint32_t lastDraw = 0;
@@ -320,5 +321,30 @@ void uiLoop(const UiState& s) {
   forceRedraw = false;
   lastDraw = now;
 }
+
+void uiShowMessage(const char* msg) {
+  if (!canvas) return;
+  if (!screenOn) uiSetScreenOn(true);
+  canvas->fillScreen(C_BLACK);
+  textCentered(msg, LCD_W / 2, LCD_H / 2, 4, C_WHITE);
+  canvas->flush();
+}
+
+void uiSetScreenOn(bool on) {
+  if (!canvas || on == screenOn) return;
+  screenOn = on;
+  if (on) {
+    panel->displayOn();
+    panel->setBrightness(BRIGHTNESS);
+    held = Hit::None;      // drop any touch that was in progress
+    forceRedraw = true;    // repaint on the next uiLoop()
+  } else {
+    panel->setBrightness(0);
+    panel->displayOff();
+  }
+  Serial.println(on ? "[UI] Screen on" : "[UI] Screen off");
+}
+
+bool uiIsScreenOn() { return canvas ? screenOn : false; }
 
 #endif  // ZWACK_UI

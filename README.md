@@ -120,6 +120,9 @@ simulator's state and lets you control it without a laptop:
   repeat.
 * **ERG** and **PAUSE**: toggle ERG-follow and pause, the same as `e` and `x`
   in the console.
+* **Buttons:** hold **PWR** for 2 s to power off (a short PWR press turns it
+  back on); a short press of **BOOT** turns the screen off and on (touch is
+  ignored while it's off).
 
 Taps go through the same command handler as the serial console, so the
 console and the screen always agree. The UI is built only in the
@@ -159,6 +162,7 @@ notifications on Indoor Bike Data shows the values ticking.
 platformio.ini   Waveshare S3 (default) + esp32dev environments, NimBLE dependency, monitor settings
 src/main.cpp     BLE services, Control Point handling, simulation, serial console
 src/ui.h, ui.cpp  On-board AMOLED display + touch UI (Waveshare env only)
+src/power.h, power.cpp  PWR-button power-off (AXP2101) and BOOT screen toggle (Waveshare env only)
 ```
 
 Tunables (device name, notify interval, power/resistance ranges, wheel
