@@ -1,0 +1,37 @@
+# Spec-first rule (CLAUDE.md, docs/DECISIONS.md D-044): a pull request that
+# changes firmware, build config, scripts or CI must also update
+# docs/SPEC.md or docs/DECISIONS.md, unless it has the docs-not-needed label.
+name: Docs check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  docs-updated:
+    name: Spec or decision log updated
+    runs-on: ubuntu-latest
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'docs-not-needed') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check that code changes come with spec or decision updates
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE_SHA...$HEAD_SHA")
+          echo "Changed files:"; echo "$changed"
+          code=$(echo "$changed" | grep -E '^(src/|platformio\.ini$|scripts/|\.github/workflows/)' || true)
+          docs=$(echo "$changed" | grep -E '^docs/(SPEC|DECISIONS)\.md$' || true)
+          if [ -n "$code" ] && [ -z "$docs" ]; then
+            echo "::error::This PR changes code but not docs/SPEC.md or docs/DECISIONS.md."
+            echo "Update the spec first (see CLAUDE.md), or add the docs-not-needed label and explain why in the PR description."
+            exit 1
+          fi
+          echo "OK"

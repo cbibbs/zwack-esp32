@@ -3,7 +3,7 @@
 Status: current as of 2026-12-11. Owner: Christopher.
 Companion files: [DECISIONS.md](DECISIONS.md) (decision log and open questions), [../README.md](../README.md) (how to build, flash, use).
 
-This document records what ZwackESP32 is for, what it must do, and what we have decided about how it does it. When the code and this document disagree, fix one of them and log the change in DECISIONS.md.
+This document records what ZwackESP32 is for, what it must do, and what we have decided about how it does it. It leads the code: every change updates this spec first, then the code, then the README (D-044, see `CLAUDE.md`). If the code and this document ever disagree, that is a bug; fix it in the same pull request.
 
 ## 1. Purpose
 

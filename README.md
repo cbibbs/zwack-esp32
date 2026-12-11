@@ -232,10 +232,13 @@ src/power.h, power.cpp  PWR-button power-off, battery % (AXP2101) and BOOT scree
 docs/images/ui.png      Main-page image used at the top of this README
 docs/images/ui-cadence.png  Cadence-page image next to it
 docs/SPEC.md, DECISIONS.md   Specification and decision log
+CLAUDE.md               Spec-first workflow rules for people and AI sessions
 docs/FUTURE-WORK.md     Ideas not scheduled yet (build, release and repo housekeeping)
 scripts/version.py      Stamps the firmware version from git tags (pre-build)
 scripts/merge_bin.py    `mergebin` target: one flashable image for releases
 .github/workflows/build.yml  CI build of both environments; releases on vX.Y.Z tags
+.github/workflows/docs-check.yml  Fails a PR that changes code without updating SPEC/DECISIONS
+.github/pull_request_template.md  Spec and docs checklist for every PR
 ```
 
 Tunables (device name, notify interval, power/resistance ranges, wheel
