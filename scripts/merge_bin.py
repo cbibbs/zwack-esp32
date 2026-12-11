@@ -15,16 +15,20 @@ def merge_bin(source, target, env):
         "$ESP32_APP_OFFSET",
         "$BUILD_DIR/${PROGNAME}.bin",
     ]
-    cmd = [
-        "$PYTHONEXE",
-        "$OBJCOPY",  # esptool.py on the espressif32 platform
+    # $OBJCOPY is esptool on the espressif32 platform: a Python script in
+    # older tool-esptool packages, a native executable in newer ones.
+    esptool = env.subst("$OBJCOPY")
+    runner = ["$PYTHONEXE"] if esptool.endswith(".py") else []
+    cmd = runner + [
+        esptool,
         "--chip",
         env.BoardConfig().get("build.mcu"),
         "merge_bin",
         "-o",
         "$BUILD_DIR/${PROGNAME}-merged.bin",
     ] + images
-    env.Execute(" ".join('"%s"' % env.subst(str(c)) for c in cmd))
+    if env.Execute(" ".join('"%s"' % env.subst(str(c)) for c in cmd)):
+        env.Exit(1)  # fail the build, not just print the error
 
 
 env.AddCustomTarget(  # noqa: F821
