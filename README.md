@@ -106,6 +106,27 @@ manual power.
 Grade from sim mode is logged but doesn't change the reported power; you set
 the power yourself.
 
+## On-board display and touch
+
+On the Waveshare ESP32-S3-Touch-AMOLED-1.75C the round AMOLED screen shows the
+simulator's state and lets you control it without a laptop:
+
+* **Top:** connection status (`ADVERTISING` / `CONNECTED`) and, once Zwift has
+  sent one, the ERG target power.
+* **Centre:** the power being reported, in large digits: orange when it's
+  following the ERG target, red when paused.
+* **Below that:** cadence, grade and speed.
+* **− / +** (left and right): change the manual power in 10 W steps; hold to
+  repeat.
+* **ERG** and **PAUSE**: toggle ERG-follow and pause, the same as `e` and `x`
+  in the console.
+
+Taps go through the same command handler as the serial console, so the
+console and the screen always agree. The UI is built only in the
+`waveshare_s3_amoled_175c` environment (`-DZWACK_UI`, plus the GFX Library for
+Arduino and SensorLib dependencies); `esp32dev` builds without it and is
+unaffected.
+
 ## Pairing with Zwift
 
 1. Flash the board and keep it powered (USB from the laptop is fine).
@@ -137,6 +158,7 @@ notifications on Indoor Bike Data shows the values ticking.
 ```
 platformio.ini   Waveshare S3 (default) + esp32dev environments, NimBLE dependency, monitor settings
 src/main.cpp     BLE services, Control Point handling, simulation, serial console
+src/ui.h, ui.cpp  On-board AMOLED display + touch UI (Waveshare env only)
 ```
 
 Tunables (device name, notify interval, power/resistance ranges, wheel
