@@ -345,7 +345,9 @@ class ServerCallbacks : public NimBLEServerCallbacks {
     // One client at a time. Advertising stops when a client connects and
     // restarts when it leaves (advertiseOnDisconnect), so nobody nearby can
     // join alongside Zwift and change the power it records, or fill the
-    // connection slots. This drops anything that still slips in.
+    // connection slots. This drops anything that still slips in. (The
+    // prebuilt NimBLE stack allows 3 connections; a build flag can't lower
+    // that, so the limit is enforced here and in loop().)
     if (s->getConnectedCount() > 1) {
       Serial.printf("[BLE] Refused extra connection from %s\n",
                     connInfo.getAddress().toString().c_str());
@@ -653,6 +655,12 @@ void loop() {
   pollSerial();
   powerLoop();
   updateUi();
+
+  // advertiseOnDisconnect restarts advertising after any disconnect, even
+  // when a refused extra client leaves while Zwift is still connected.
+  if (server->getConnectedCount() > 0 && NimBLEDevice::getAdvertising()->isAdvertising()) {
+    NimBLEDevice::stopAdvertising();
+  }
 
   uint32_t now = millis();
   if (now - lastSim >= SIM_TICK_MS) {
