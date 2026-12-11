@@ -637,6 +637,7 @@ static void updateUi() {
   s.hasTargetPower = sim.hasTargetPower;
   s.targetPowerW   = sim.targetPowerW;
   s.cadenceRpm     = currentCadence();
+  s.cadenceSetRpm  = sim.cadenceRpm;
   s.speedKph       = currentSpeed();
   s.gradePct       = sim.simGradePct100 / 100.0f;
   s.batteryPct     = powerBatteryPercent();

@@ -5,7 +5,10 @@
 //   * CST9217 capacitive touch on I2C (0x5A)
 // Libraries: GFX Library for Arduino (Arduino_CO5300), SensorLib (TouchDrvCST92xx).
 //
-// Screen layout (round display, centre 233,233):
+// Two pages, switched by swiping left / right anywhere on the screen. Two dots
+// at the bottom show which page is up.
+//
+// Page 1, main (round display, centre 233,233):
 //
 //                 CONNECTED / ADVERTISING
 //                       [###] 87%
@@ -14,10 +17,25 @@
 //                          W
 //              85 rpm   3.5 %   32.1 km/h
 //               [ ERG ON ]   [ PAUSE ]
+//                         o .
 //
-// Taps on - / + change the manual power by POWER_STEP_W (hold to repeat).
-// ERG toggles ERG-follow, PAUSE toggles pause; both send the same commands as
-// the serial console.
+// Page 2, cadence:
+//
+//                         CADENCE
+//                       [###] 87%
+//                      power 200 W
+//        ( - )             85             ( + )
+//                          rpm
+//                 [ 70 ]  [ 80 ]  [ 90 ]
+//                         . o
+//
+// Main: - / + change the manual power by POWER_STEP_W (hold to repeat).
+// ERG toggles ERG-follow, PAUSE toggles pause. Cadence: - / + move the cadence
+// to the next multiple of CADENCE_STEP_RPM (hold to repeat), presets set it
+// directly. All of them send the same commands as the serial console.
+//
+// Buttons act when the finger lifts (or, for - / +, once held), so a swipe
+// that starts on a button does not press it.
 
 #ifdef ZWACK_UI
 
@@ -73,6 +91,11 @@ static const int16_t LCD_COL_OFFSET = 6;  // CO5300 panel window offset (Wavesha
 
 static const uint8_t  BRIGHTNESS      = 180;  // 0-255
 static const int      POWER_STEP_W    = 10;
+static const int      CADENCE_STEP_RPM = 5;
+static const int      CADENCE_MAX_RPM = 250;  // same limit as the console's 'c'
+static const int      CADENCE_PRESETS[3] = {70, 80, 90};
+static const int16_t  SWIPE_MIN_PX    = 70;   // horizontal travel that counts as a swipe
+static const int16_t  TAP_SLOP_PX     = 30;   // movement allowed before hold-repeat is cancelled
 static const uint32_t REDRAW_MIN_MS   = 100;  // at most 10 fps
 static const uint32_t REDRAW_IDLE_MS  = 1000; // refresh at least this often
 static const uint32_t TOUCH_POLL_MS   = 20;
@@ -114,15 +137,31 @@ static const Button BTN_MINUS = {10, 163, 130, 140};
 static const Button BTN_PLUS  = {326, 163, 130, 140};
 static const Button BTN_ERG   = {93, 352, 132, 64};
 static const Button BTN_PAUSE = {241, 352, 132, 64};
+// Cadence page: - / + reuse BTN_MINUS / BTN_PLUS; three presets underneath.
+static const Button BTN_PRESET[3] = {{83, 340, 100, 64}, {183, 340, 100, 64}, {283, 340, 100, 64}};
 
-enum class Hit { None, Minus, Plus, Erg, Pause };
+enum class Page { Main, Cadence };
+static Page page = Page::Main;
+
+enum class Hit { None, Minus, Plus, Erg, Pause, CadMinus, CadPlus, Preset0, Preset1, Preset2 };
 
 static Hit hitTest(int16_t x, int16_t y) {
-  if (BTN_MINUS.contains(x, y)) return Hit::Minus;
-  if (BTN_PLUS.contains(x, y))  return Hit::Plus;
-  if (BTN_ERG.contains(x, y))   return Hit::Erg;
-  if (BTN_PAUSE.contains(x, y)) return Hit::Pause;
+  if (page == Page::Main) {
+    if (BTN_MINUS.contains(x, y)) return Hit::Minus;
+    if (BTN_PLUS.contains(x, y))  return Hit::Plus;
+    if (BTN_ERG.contains(x, y))   return Hit::Erg;
+    if (BTN_PAUSE.contains(x, y)) return Hit::Pause;
+  } else {
+    if (BTN_MINUS.contains(x, y)) return Hit::CadMinus;
+    if (BTN_PLUS.contains(x, y))  return Hit::CadPlus;
+    for (int i = 0; i < 3; i++)
+      if (BTN_PRESET[i].contains(x, y)) return static_cast<Hit>(static_cast<int>(Hit::Preset0) + i);
+  }
   return Hit::None;
+}
+
+static bool repeats(Hit h) {
+  return h == Hit::Minus || h == Hit::Plus || h == Hit::CadMinus || h == Hit::CadPlus;
 }
 
 // ---------------------------------------------------------------------------
@@ -182,6 +221,20 @@ static void batteryGauge(int pct, bool charging, int16_t cx, int16_t cy) {
   textCentered(label, x0 + iw + 3 + gap + tw / 2, cy, 2, outline);
 }
 
+// Page indicator: one dot per page, the current one filled.
+static void pageDots() {
+  const int16_t cy = 446;
+  for (int i = 0; i < 2; i++) {
+    int16_t x = 233 - 12 + i * 24;
+    if (i == static_cast<int>(page)) {
+      canvas->fillCircle(x, cy, 6, C_WHITE);
+    } else {
+      canvas->drawCircle(x, cy, 5, C_GREY);
+      canvas->drawCircle(x, cy, 4, C_GREY);
+    }
+  }
+}
+
 static void roundButton(int16_t cx, int16_t cy, const char* label, bool pressed) {
   if (pressed) canvas->fillCircle(cx, cy, 46, C_DARK);
   canvas->drawCircle(cx, cy, 46, C_GREY);
@@ -194,9 +247,8 @@ static void roundButton(int16_t cx, int16_t cy, const char* label, bool pressed)
 // ---------------------------------------------------------------------------
 static Hit held = Hit::None;
 
-static void render(const UiState& s) {
+static void renderMain(const UiState& s) {
   char buf[32];
-  canvas->fillScreen(C_BLACK);
 
   // Connection status
   textCentered(s.connected ? "CONNECTED" : "ADVERTISING", 233, 62, 3,
@@ -239,7 +291,35 @@ static void render(const UiState& s) {
   // Toggles
   pillButton(BTN_ERG, "ERG", s.ergFollow, C_ORANGE);
   pillButton(BTN_PAUSE, s.paused ? "GO" : "PAUSE", s.paused, C_RED);
+}
 
+static void renderCadence(const UiState& s) {
+  char buf[32];
+  textCentered("CADENCE", 233, 62, 3, C_CYAN);
+  batteryGauge(s.batteryPct, s.charging, 233, 94);
+  snprintf(buf, sizeof(buf), "power %d W", s.powerW);
+  textCentered(buf, 233, 124, 3, C_GREY);
+
+  // The set cadence, even while paused (Zwift then gets 0, the label says so).
+  int rpm = static_cast<int>(s.cadenceSetRpm + 0.5f);
+  snprintf(buf, sizeof(buf), "%d", rpm);
+  textCentered(buf, 233, 220, 10, s.paused ? C_RED : C_CYAN);
+  textCentered(s.paused ? "rpm  PAUSED" : "rpm", 233, 282, 3, C_GREY);
+
+  roundButton(70, 233, "-", held == Hit::CadMinus);
+  roundButton(396, 233, "+", held == Hit::CadPlus);
+
+  for (int i = 0; i < 3; i++) {
+    snprintf(buf, sizeof(buf), "%d", CADENCE_PRESETS[i]);
+    pillButton(BTN_PRESET[i], buf, rpm == CADENCE_PRESETS[i], C_CYAN);
+  }
+}
+
+static void render(const UiState& s) {
+  canvas->fillScreen(C_BLACK);
+  if (page == Page::Main) renderMain(s);
+  else                    renderCadence(s);
+  pageDots();
   canvas->flush();
 }
 
@@ -251,6 +331,11 @@ static bool     haveLast = false;
 static uint32_t lastTouchPoll = 0;
 static uint32_t pressStart = 0, lastRepeat = 0;
 static bool     forceRedraw = true;
+// Current touch: where it started, where it is, and what it has done so far.
+static bool     touching = false;
+static int16_t  startX = 0, startY = 0, lastX = 0, lastY = 0;
+static bool     swiped = false;    // this touch already turned the page
+static bool     repeated = false;  // this touch already fired by being held
 
 static void act(Hit h, const UiState& s) {
   if (!sendCommand) return;
@@ -264,6 +349,25 @@ static void act(Hit h, const UiState& s) {
       sendCommand(String(cmd));
       break;
     }
+    case Hit::CadMinus:
+    case Hit::CadPlus: {
+      // Snap to the next multiple of the step: 83 -> 85 (+) or 80 (-).
+      // Uses the unrounded value, so 79.5 goes to 80 (+) and 80.25 to 80 (-).
+      float steps = s.cadenceSetRpm / CADENCE_STEP_RPM;
+      int r = (h == Hit::CadPlus ? static_cast<int>(floorf(steps)) + 1
+                                 : static_cast<int>(ceilf(steps)) - 1) * CADENCE_STEP_RPM;
+      r = constrain(r, 0, CADENCE_MAX_RPM);
+      snprintf(cmd, sizeof(cmd), "c %d", r);
+      sendCommand(String(cmd));
+      break;
+    }
+    case Hit::Preset0:
+    case Hit::Preset1:
+    case Hit::Preset2:
+      snprintf(cmd, sizeof(cmd), "c %d",
+               CADENCE_PRESETS[static_cast<int>(h) - static_cast<int>(Hit::Preset0)]);
+      sendCommand(String(cmd));
+      break;
     case Hit::Erg:   sendCommand(String("e")); break;
     case Hit::Pause: sendCommand(String("x")); break;
     default: break;
@@ -281,19 +385,53 @@ static void pollTouch(const UiState& s) {
   bool down = touch.getPoint(&x, &y, 1) > 0;
 
   if (!down) {
+    if (!touching) return;
+    // Finger lifted: a tap fires here, unless the touch was a swipe, already
+    // fired by being held, or slid off the button it started on.
+    if (held != Hit::None && !swiped && !repeated && hitTest(lastX, lastY) == held) act(held, s);
     if (held != Hit::None) forceRedraw = true;
     held = Hit::None;
+    touching = false;
     return;
   }
-  if (held == Hit::None) {  // new press
+
+  if (!touching) {  // new press
+    touching = true;
+    startX = lastX = x;
+    startY = lastY = y;
+    swiped = repeated = false;
     held = hitTest(x, y);
     pressStart = lastRepeat = now;
-    if (held != Hit::None) act(held, s);
+    if (held != Hit::None) forceRedraw = true;  // show the pressed state
     return;
   }
-  // still held: auto-repeat only for -/+
-  if ((held == Hit::Minus || held == Hit::Plus) &&
-      now - pressStart >= REPEAT_DELAY_MS && now - lastRepeat >= REPEAT_RATE_MS) {
+  lastX = x;
+  lastY = y;
+  if (swiped) return;
+
+  int16_t dx = x - startX, dy = y - startY;
+  // Mostly-sideways travel turns the page: swipe left = next, right = back.
+  if (!repeated && abs(dx) >= SWIPE_MIN_PX && abs(dx) > 2 * abs(dy)) {
+    Page next = dx < 0 ? Page::Cadence : Page::Main;
+    swiped = true;
+    held = Hit::None;
+    if (next != page) {
+      page = next;
+      Serial.println(page == Page::Main ? "[UI] Page: main" : "[UI] Page: cadence");
+    }
+    forceRedraw = true;
+    return;
+  }
+  // Moved too far for a hold: drop the button (it may still become a swipe).
+  if (held != Hit::None && !repeated && (abs(dx) > TAP_SLOP_PX || abs(dy) > TAP_SLOP_PX)) {
+    held = Hit::None;
+    forceRedraw = true;
+    return;
+  }
+  // Held still on - / +: first step after REPEAT_DELAY_MS, then every REPEAT_RATE_MS.
+  if (repeats(held) && now - pressStart >= REPEAT_DELAY_MS &&
+      (!repeated || now - lastRepeat >= REPEAT_RATE_MS)) {
+    repeated = true;
     lastRepeat = now;
     act(held, s);
   }
@@ -338,6 +476,7 @@ static bool sameState(const UiState& a, const UiState& b) {
          a.manualPowerW == b.manualPowerW && a.ergFollow == b.ergFollow &&
          a.hasTargetPower == b.hasTargetPower && a.targetPowerW == b.targetPowerW &&
          static_cast<int>(a.cadenceRpm) == static_cast<int>(b.cadenceRpm) &&
+         static_cast<int>(a.cadenceSetRpm) == static_cast<int>(b.cadenceSetRpm) &&
          static_cast<int>(a.speedKph * 10) == static_cast<int>(b.speedKph * 10) &&
          static_cast<int>(a.gradePct * 10) == static_cast<int>(b.gradePct * 10) &&
          a.batteryPct == b.batteryPct && a.charging == b.charging;
@@ -375,6 +514,7 @@ void uiSetScreenOn(bool on) {
     panel->displayOn();
     panel->setBrightness(BRIGHTNESS);
     held = Hit::None;      // drop any touch that was in progress
+    touching = false;
     forceRedraw = true;    // repaint on the next uiLoop()
   } else {
     panel->setBrightness(0);
