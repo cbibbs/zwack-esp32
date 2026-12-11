@@ -1,7 +1,8 @@
 # ZwackESP32
 
 <p align="center">
-  <img src="docs/images/ui.png" width="380" alt="ZwackESP32 on-board display: connection status, battery, ERG target, power with - / + buttons, cadence, grade, speed, and ERG / PAUSE toggles">
+  <img src="docs/images/ui.png" width="380" alt="ZwackESP32 on-board display, main page: connection status, battery, ERG target, power with - / + buttons, cadence, grade, speed, and ERG / PAUSE toggles">
+  <img src="docs/images/ui-cadence.png" width="380" alt="ZwackESP32 on-board display, cadence page: battery, power, cadence in rpm with - / + buttons and 70 / 80 / 90 presets">
 </p>
 
 ESP32 firmware that pretends to be a BLE smart trainer. Zwift (or TrainerRoad,
@@ -113,7 +114,11 @@ the power yourself.
 ## On-board display and touch
 
 On the Waveshare ESP32-S3-Touch-AMOLED-1.75C the round AMOLED screen shows the
-simulator's state and lets you control it without a laptop:
+simulator's state and lets you control it without a laptop. It has two pages:
+swipe left for the cadence page and right to go back. Two dots at the bottom
+show which page is up.
+
+Main page:
 
 * **Top:** connection status (`ADVERTISING` / `CONNECTED`), the battery
   charge in percent with a battery icon (green; orange below 30 %, red below
@@ -126,6 +131,20 @@ simulator's state and lets you control it without a laptop:
   repeat.
 * **ERG** and **PAUSE**: toggle ERG-follow and pause, the same as `e` and `x`
   in the console.
+
+Cadence page:
+
+* **Centre:** the cadence you've set, in large digits (red, with `PAUSED`,
+  while paused, when Zwift gets 0 rpm).
+* **− / +:** move the cadence to the next multiple of 5 rpm; hold to repeat.
+* **70 / 80 / 90:** set the cadence straight to that value (the one in use is
+  highlighted). The same as `c 70` etc. in the console.
+
+Buttons on the screen act when you lift your finger (− / + also repeat while
+held), so a swipe that starts on a button doesn't press it.
+
+Physical buttons:
+
 * **Buttons:** hold **PWR** for 2 s to power off (a short PWR press turns it
   back on); a short press of **BOOT** turns the screen off and on (touch is
   ignored while it's off).
@@ -169,7 +188,8 @@ platformio.ini   Waveshare S3 (default) + esp32dev environments, NimBLE dependen
 src/main.cpp     BLE services, Control Point handling, simulation, serial console
 src/ui.h, ui.cpp  On-board AMOLED display + touch UI (Waveshare env only)
 src/power.h, power.cpp  PWR-button power-off, battery % (AXP2101) and BOOT screen toggle (Waveshare env only)
-docs/images/ui.png      Screen image used at the top of this README
+docs/images/ui.png      Main-page image used at the top of this README
+docs/images/ui-cadence.png  Cadence-page image next to it
 ```
 
 Tunables (device name, notify interval, power/resistance ranges, wheel
