@@ -40,7 +40,11 @@ project, but running on its own radio, so Zwift on your laptop can connect to it
 Default target: **Waveshare ESP32-S3-Touch-AMOLED-1.75C** (ESP32-S3R8, 8 MB
 octal PSRAM, 32 MB flash, native USB on the USB-C port). Plug it into the
 laptop with a USB-C data cable; that one cable powers it, flashes it and carries
-the serial console. The display, touch, IMU and audio aren't used yet.
+the serial console. The AMOLED display and touch screen show live values and
+control power and cadence, the PWR and BOOT buttons power the board off and
+toggle the screen, and the AXP2101 power chip supplies the battery percentage
+(see [On-board display and touch](#on-board-display-and-touch)). The IMU and
+audio aren't used.
 
 The project also builds for any classic ESP32 dev board (ESP32-WROOM-32 /
 DevKitC) with the `esp32dev` environment: add `-e esp32dev` to the commands

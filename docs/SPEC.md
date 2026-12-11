@@ -1,6 +1,6 @@
 # ZwackESP32 specification
 
-Status: draft, 2026-12-11. Owner: Christopher.
+Status: current as of 2026-12-11. Owner: Christopher.
 Companion files: [DECISIONS.md](DECISIONS.md) (decision log and open questions), [../README.md](../README.md) (how to build, flash, use).
 
 This document records what ZwackESP32 is for, what it must do, and what we have decided about how it does it. When the code and this document disagree, fix one of them and log the change in DECISIONS.md.
@@ -33,7 +33,7 @@ Test Zwift (and other training apps) against a trainer whose numbers you control
 | Host link | Native USB on the USB-C port (USB CDC serial) | USB-UART bridge |
 | PlatformIO env | `waveshare_s3_amoled_175c` (default) | `esp32dev` |
 
-The Waveshare board also has a CO5300 466x466 AMOLED with QSPI, a CST9217 touch controller, an AXP2101 PMU, a QMI8658 IMU and audio. Only the display and touch are planned for use (section 6). Pin assignments are recorded in project notes and will move into this spec when the UI work lands.
+The Waveshare board also has a CO5300 466x466 AMOLED with QSPI, a CST9217 touch controller, an AXP2101 PMU, a QMI8658 IMU and audio. The display, touch, the PWR and BOOT buttons and the AXP2101 (power-off and battery gauge) are used (section 6). The IMU and audio aren't. Pin assignments are in `src/ui.cpp` and `src/power.cpp`.
 
 The board is plugged into the Mac by one USB-C cable, which powers it, flashes it and carries the serial console.
 
@@ -114,15 +114,15 @@ The console runs at 115200 baud over USB CDC. A status line prints every 10 seco
 
 Entering sim mode (grade) or setting a resistance leaves ERG mode and returns to manual power. Grade, wind and resistance are stored and logged but do not change power (non-goal in section 1).
 
-## 6. Planned: on-board display and touch
+## 6. On-board display, touch and buttons
 
-Approved as step 4 of the plan, owned by the planning thread, starting after the first successful flash.
+Step 4 of the plan. Built, merged to `main` and checked on the board by Christopher.
 
 - Show live watts, cadence, ERG target and grade on the AMOLED.
 - Touch controls to adjust power, so the serial console is optional.
 - The UI lives in `src/ui.h` and `src/ui.cpp`, compiled only when `-DZWACK_UI` is set, with small hooks into `setup()` and `loop()`. It reads the shared simulator state (`SimState sim`, `currentPowerW()`), and touch actions are sent as console commands through `handleCommand`, so serial and touch share one code path (D-029).
 - Touch pins match Waveshare's configuration; the CST9217 needs `setMirrorXY(true, true)` to line up with the display.
-- Libraries: GFX Library for Arduino 1.7.0 (CO5300 display) and SensorLib 0.3.4 (touch), on the stock platform (D-026). The UI is flashed and running; its code lands on a `display-ui` branch after Christopher checks it (D-028).
+- Libraries: GFX Library for Arduino 1.7.0 (CO5300 display) and SensorLib 0.3.4 (touch), on the stock platform (D-026). It was reviewed on the board before merging (D-028).
 - Physical buttons (D-030): hold PWR 2 s to power off through the AXP2101 (short PWR press powers on); a short BOOT press turns the screen off and on, and touch is ignored while it's off. Lives in `src/power.h`/`src/power.cpp`, compiled only with `-DZWACK_PMU`.
 - Battery (D-031): the battery charge in percent shows just under the connection status, in the same text size as rpm and km/h, with a battery icon (green; orange below 30 %, red below 15 %, cyan with a bolt while charging; grey `USB` when no battery is connected). It comes from the AXP2101's built-in fuel gauge, read every 5 s in `power.cpp` (`powerBatteryPercent()`, `powerIsCharging()`). The ERG target line moved down to y = 124 to make room.
 - The README shows an image of the screen (`docs/images/ui.png`, D-032), and of the cadence page (`docs/images/ui-cadence.png`).
@@ -146,8 +146,8 @@ Approved as step 4 of the plan, owned by the planning thread, starting after the
 | 1 | Port to Waveshare ESP32-S3 board | Build thread | Done |
 | 2 | Compile, flash, serial check on the Mac | Build thread | Done |
 | 3 | Zwift pairing and ride test | Build thread | Done: Zwift detects and rides with it |
-| 4 | AMOLED display and touch UI | Planning thread | Flashed; waiting on Christopher's check |
-| - | This spec and decision log | Spec thread | Draft |
+| 4 | AMOLED display and touch UI | Planning thread | Done: merged and checked on the board |
+| - | This spec and decision log | Spec thread | Written; kept up to date by every thread |
 
 Only one session builds or flashes at a time, because there is one USB port. The project lives at `~/development/zwack-esp32` on the Mac and is mirrored in the project files. It is also in the private GitHub repo [cbibbs/zwack-esp32](https://github.com/cbibbs/zwack-esp32) (D-024).
 
