@@ -1,6 +1,6 @@
 # ZwackESP32 specification
 
-Status: current as of 2026-12-11. Owner: Christopher.
+Status: current as of 2026-12-11. Owner: Christopher. License: MIT (D-045).
 Companion files: [DECISIONS.md](DECISIONS.md) (decision log and open questions), [../README.md](../README.md) (how to build, flash, use).
 
 This document records what ZwackESP32 is for, what it must do, and what we have decided about how it does it. It leads the code: every change updates this spec first, then the code, then the README (D-044, see `CLAUDE.md`). If the code and this document ever disagree, that is a bug; fix it in the same pull request.
@@ -149,7 +149,7 @@ Step 4 of the plan. Built, merged to `main` and checked on the board by Christop
 | 4 | AMOLED display and touch UI | Planning thread | Done: merged and checked on the board |
 | - | This spec and decision log | Spec thread | Written; kept up to date by every thread |
 
-Only one session builds or flashes at a time, because there is one USB port. The project lives at `~/development/zwack-esp32` on the Mac and is mirrored in the project files. It is also in the private GitHub repo [cbibbs/zwack-esp32](https://github.com/cbibbs/zwack-esp32) (D-024).
+Only one session builds or flashes at a time, because there is one USB port. The public GitHub repo [cbibbs/zwack-esp32](https://github.com/cbibbs/zwack-esp32) is the only source of truth (D-038, D-045), released under the MIT license; the Mac working copy is at `~/development/zwack-esp32`.
 
 ## 9. References
 

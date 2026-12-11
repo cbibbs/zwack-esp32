@@ -232,6 +232,7 @@ src/power.h, power.cpp  PWR-button power-off, battery % (AXP2101) and BOOT scree
 docs/images/ui.png      Main-page image used at the top of this README
 docs/images/ui-cadence.png  Cadence-page image next to it
 docs/SPEC.md, DECISIONS.md   Specification and decision log
+LICENSE                 MIT license
 CLAUDE.md               Spec-first workflow rules for people and AI sessions
 docs/FUTURE-WORK.md     Ideas not scheduled yet (build, release and repo housekeeping)
 scripts/version.py      Stamps the firmware version from git tags (pre-build)
@@ -271,3 +272,8 @@ shows as a co-author.
 
 The specifications themselves are the Bluetooth SIG Fitness Machine Service 1.0,
 Cycling Power Service 1.1 and Device Information Service.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Use it, change it, share it; just keep the
+copyright notice.
