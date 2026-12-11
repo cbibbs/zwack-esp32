@@ -40,7 +40,11 @@ project, but running on its own radio, so Zwift on your laptop can connect to it
 Default target: **Waveshare ESP32-S3-Touch-AMOLED-1.75C** (ESP32-S3R8, 8 MB
 octal PSRAM, 32 MB flash, native USB on the USB-C port). Plug it into the
 laptop with a USB-C data cable; that one cable powers it, flashes it and carries
-the serial console. The display, touch, IMU and audio aren't used yet.
+the serial console. The AMOLED display and touch screen show live values and
+control power and cadence, the PWR and BOOT buttons power the board off and
+toggle the screen, and the AXP2101 power chip supplies the battery percentage
+(see [On-board display and touch](#on-board-display-and-touch)). The IMU and
+audio aren't used.
 
 The project also builds for any classic ESP32 dev board (ESP32-WROOM-32 /
 DevKitC) with the `esp32dev` environment: add `-e esp32dev` to the commands
@@ -228,18 +232,42 @@ src/power.h, power.cpp  PWR-button power-off, battery % (AXP2101) and BOOT scree
 docs/images/ui.png      Main-page image used at the top of this README
 docs/images/ui-cadence.png  Cadence-page image next to it
 docs/SPEC.md, DECISIONS.md   Specification and decision log
+CLAUDE.md               Spec-first workflow rules for people and AI sessions
 docs/FUTURE-WORK.md     Ideas not scheduled yet (build, release and repo housekeeping)
 scripts/version.py      Stamps the firmware version from git tags (pre-build)
 scripts/merge_bin.py    `mergebin` target: one flashable image for releases
 .github/workflows/build.yml  CI build of both environments; releases on vX.Y.Z tags
+.github/workflows/docs-check.yml  Fails a PR that changes code without updating SPEC/DECISIONS
+.github/pull_request_template.md  Spec and docs checklist for every PR
 ```
 
 Tunables (device name, notify interval, power/resistance ranges, wheel
 circumference) are constants at the top of `src/main.cpp`.
 
-## Protocol references
+## Acknowledgements
 
-* Bluetooth SIG Fitness Machine Service 1.0 and Cycling Power Service 1.1 specs
-* [michidk/fitsim](https://github.com/michidk/fitsim),
-  [Rafaday/ESP32-FTMS-Bike](https://github.com/Rafaday/ESP32-FTMS-Bike),
-  [Berg0162/DirCon](https://github.com/Berg0162/DirCon) (protocol behaviour only)
+ZwackESP32 is written from scratch, so it isn't a GitHub fork of any of these
+projects and contains none of their code. It owes its idea and much of its
+protocol understanding to them:
+
+* [paixaop/zwack](https://github.com/paixaop/zwack): the original Node.js BLE
+  trainer simulator this project is named after and ports to the ESP32.
+* [michidk/fitsim](https://github.com/michidk/fitsim): Rust/embassy FTMS + CPS
+  simulator, used as a protocol reference.
+* [Rafaday/ESP32-FTMS-Bike](https://github.com/Rafaday/ESP32-FTMS-Bike):
+  Arduino FTMS bike, used as a protocol reference.
+* [Berg0162/DirCon](https://github.com/Berg0162/DirCon): NimBLE-Arduino CPS +
+  CSC + FTMS with a simulator mode, used as a protocol reference.
+
+### AI disclosure
+
+The firmware, the docs and the CI setup were written with Claude, an AI model
+from Anthropic, through Claude Code. Christopher Bibbs directed the work, made
+the design decisions (see [docs/DECISIONS.md](docs/DECISIONS.md)), and tested
+it on the hardware with Zwift. GitHub has no official "written with AI" flag,
+so this note is the disclosure. Most commits also show it: they are either
+authored by "Claude" or carry a `Co-Authored-By: Claude` trailer, which GitHub
+shows as a co-author.
+
+The specifications themselves are the Bluetooth SIG Fitness Machine Service 1.0,
+Cycling Power Service 1.1 and Device Information Service.

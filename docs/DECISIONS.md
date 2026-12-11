@@ -48,6 +48,10 @@ See [SPEC.md](SPEC.md) for the resulting design.
 | D-038 | The GitHub repo is the only source of truth; the old firmware copies in the project's shared files were removed. Build and flash from an up-to-date `main` unless deliberately testing a branch | The shared-file copies had drifted from `main` (missing the UI and power code) and could be built by mistake | 2026-12-11 | Active |
 | D-039 | Delete merged branches and have GitHub delete head branches automatically on merge | Merged branches had piled up after four PRs | 2026-12-11 | Active |
 | D-040 | Ideas from the DevOps review that weren't done now (exact version pins, branch protection, OTA, doc fixes and more) are kept in `docs/FUTURE-WORK.md` | Christopher asked for them as a list of future work, not changes now | 2026-12-11 | Active |
+| D-041 | Make the BLE device name changeable at runtime, as a nice-to-have once everything else is settled | Christopher's answer to Q-007. Tracked in `docs/FUTURE-WORK.md` | 2026-12-11 | Deferred |
+| D-042 | Credit zwack, fitsim, ESP32-FTMS-Bike and DirCon in a README Acknowledgements section instead of marking the repo as a GitHub fork | The code was written from scratch using them only as protocol references (D-018), so a fork link would be misleading; Christopher asked for proper attribution | 2026-12-11 | Active |
+| D-043 | Disclose AI authorship in a README "AI disclosure" note under Acknowledgements, and keep Claude authorship / `Co-Authored-By` trailers on AI-written commits | Christopher wants it disclosed; GitHub has no official AI-authorship flag | 2026-12-11 | Active |
+| D-044 | Spec-first workflow: every change updates `docs/SPEC.md` (and `D-xxx`/`Q-xxx` rows) before the code, then the README and other docs; stale docs count as bugs. Written down in `CLAUDE.md`, prompted by a PR template checklist, and enforced by a CI check (`docs-check.yml`) that fails a PR that changes `src/`, `platformio.ini`, `scripts/` or workflows without touching SPEC or DECISIONS, unless it has the `docs-not-needed` label | Christopher asked that changes always start with the spec and that documentation never be stale | 2026-12-11 | Active |
 
 ## Open questions
 
@@ -59,4 +63,4 @@ See [SPEC.md](SPEC.md) for the resulting design.
 | Q-004 | Is 16 MB of flash enough long term, or is a 32 MB layout worth the effort? | Resolved 2026-12-11: keep 16 MB (D-027) | Planning thread |
 | Q-005 | Should the project go into a GitHub repo? | Resolved 2026-12-11: yes, private repo (D-024) | Christopher |
 | Q-006 | Is any other control path wanted (HTTP/Wi-Fi like fitsim, or a phone app)? | Resolved 2026-12-11: no (D-025) | Christopher |
-| Q-007 | Should the device name or DIS strings be configurable at runtime? | Currently compile-time constants in `main.cpp` | Christopher |
+| Q-007 | Should the device name or DIS strings be configurable at runtime? | Resolved 2026-12-11: yes for the device name, later (D-041) | Christopher |
