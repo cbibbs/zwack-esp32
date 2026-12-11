@@ -104,10 +104,10 @@ void powerBegin() {
   pmu.setIrqLevelTime(XPOWERS_AXP2101_IRQ_TIME_2S);   // long-press IRQ after 2 s
   pmu.setPowerKeyPressOnTime(XPOWERS_POWERON_128MS);  // short press powers on
   pmu.enableIRQ(XPOWERS_AXP2101_PKEY_LONG_IRQ);
-  // Battery: detection, voltage ADC and the built-in fuel gauge (percentage).
+  // Battery: detection and voltage ADC. The built-in fuel gauge (percentage)
+  // is on by default after reset; XPowersLib 0.3.3 has no call to toggle it.
   pmu.enableBattDetection();
   pmu.enableBattVoltageMeasure();
-  pmu.fuelGaugeControl(false, true);
   Serial.printf("[PWR] AXP2101 ready: VBUS %s, battery %s, hard-off after %d s\n",
                 pmu.isVbusIn() ? "in" : "out",
                 pmu.isBatteryConnect() ? "connected" : "none",

@@ -153,7 +153,7 @@ static void pillButton(const Button& b, const char* label, bool active, uint16_t
 // Fill: green, orange below 30 %, red below 15 %, cyan with a bolt while
 // charging. pct < 0 (no battery fitted) shows a grey "USB".
 static void batteryGauge(int pct, bool charging, int16_t cx, int16_t cy) {
-  char label[8];
+  char label[16];
   bool have = pct >= 0;
   if (have) snprintf(label, sizeof(label), "%d%%", pct);
   else      strcpy(label, "USB");
