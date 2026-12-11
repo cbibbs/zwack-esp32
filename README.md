@@ -1,0 +1,150 @@
+# ZwackESP32
+
+ESP32 firmware that pretends to be a BLE smart trainer. Zwift (or TrainerRoad,
+MyWhoosh, Rouvy, nRF Connect...) sees a device called **ZwackESP32** that it can
+read power, cadence and speed from and send ERG / resistance / grade commands to.
+No bike hardware needed: the values come from the USB serial console.
+
+It's the same idea as the Node.js [zwack](https://github.com/paixaop/zwack)
+project, but running on its own radio, so Zwift on your laptop can connect to it
+(BLE has no loopback, so a laptop can't see a peripheral it is advertising itself).
+
+## What it implements
+
+| Service | UUID | Characteristics |
+|---|---|---|
+| Fitness Machine (FTMS) | `0x1826` | Feature `2ACC` (read), Indoor Bike Data `2AD2` (notify), Training Status `2AD3`, Supported Resistance Level Range `2AD6`, Supported Power Range `2AD8`, Control Point `2AD9` (write + indicate), Machine Status `2ADA` (notify) |
+| Cycling Power (CPS) | `0x1818` | Measurement `2A63` (notify: power + wheel + crank revs), Feature `2A65`, Sensor Location `2A5D` |
+| Device Information | `0x180A` | Manufacturer `2A29`, Model `2A24`, Firmware `2A26` |
+
+* Indoor Bike Data carries instantaneous speed (0.01 km/h), cadence (0.5 rpm),
+  resistance level and power (W).
+* Cycling Power Measurement carries power plus cumulative crank and wheel
+  revolutions with event times, which is how CPS conveys cadence and speed.
+* Control Point accepts Request Control, Reset, Set Target Power (ERG),
+  Set Target Resistance, Set Indoor Bike Simulation Parameters (grade, wind,
+  Crr, Cw), Set Wheel Circumference, Start/Resume and Stop/Pause. Every write
+  gets the `0x80` response indication and successful ones a Machine Status
+  notification.
+* The advertisement includes the FTMS Service Data (machine available, indoor
+  bike type) so apps classify it as a trainer.
+* Data is notified once per second.
+
+## Hardware
+
+Default target: **Waveshare ESP32-S3-Touch-AMOLED-1.75C** (ESP32-S3R8, 8 MB
+octal PSRAM, 32 MB flash, native USB on the USB-C port). Plug it into the
+laptop with a USB-C data cable; that one cable powers it, flashes it and carries
+the serial console. The display, touch, IMU and audio aren't used yet.
+
+The project also builds for any classic ESP32 dev board (ESP32-WROOM-32 /
+DevKitC) with the `esp32dev` environment: add `-e esp32dev` to the commands
+below.
+
+Board notes for the Waveshare:
+
+* Serial runs over the S3's built-in USB (`ARDUINO_USB_CDC_ON_BOOT=1`), so the
+  port shows up as `/dev/cu.usbmodem*` on macOS.
+* Flash is configured as 16 MB (the prebuilt Arduino core doesn't address the
+  upper 16 MB); plenty for this firmware.
+* If an upload fails or the port disappears, hold **BOOT**, tap **PWR**/reset
+  (or replug USB) while holding BOOT, release, and upload again. After flashing
+  in that mode, press reset or replug to run the new firmware.
+
+## Build and flash
+
+Install the PlatformIO CLI if you don't have it (`brew install platformio` on
+macOS, or `pipx install platformio`). Then, from this folder:
+
+```bash
+pio run                       # compile
+pio run -t upload             # compile + flash (auto-detects the serial port)
+pio device monitor            # open the serial console at 115200 baud
+# or all at once:
+pio run -t upload -t monitor
+```
+
+If upload can't find the board, pass the port explicitly, e.g.
+`pio run -t upload --upload-port /dev/cu.usbmodem101`
+(list ports with `pio device list`). On the native-USB S3 the serial port
+re-enumerates on every reset, so the monitor may need a second to reconnect;
+boot messages printed before that are lost (type `?` to see the status).
+
+The first build downloads the ESP32 toolchain and NimBLE-Arduino 2.x; that can
+take a few minutes.
+
+## Changing power, cadence and speed
+
+Open the monitor (`pio device monitor`) and type a command followed by Enter:
+
+| Command | Effect |
+|---|---|
+| `p 250` or just `250` | Set power to 250 W |
+| `c 90` | Set cadence to 90 rpm |
+| `s 32.5` | Set speed to 32.5 km/h |
+| `e` | Toggle ERG-follow (default **on**) |
+| `x` | Toggle pause: report 0 W / 0 rpm / 0 km/h, like you stopped pedalling |
+| `?` | Print current status |
+| `h` | Help |
+
+Defaults at boot: 150 W, 80 rpm, 25 km/h. A status line is also printed every
+10 seconds, and every Control Point command Zwift sends is logged, e.g.
+
+```
+[FTMS] Control requested -> granted
+[FTMS] Sim: grade 3.50%  wind 0.000 m/s  Crr 0.0040  Cw 0.51
+[FTMS] ERG target power: 200 W
+```
+
+**ERG-follow.** When Zwift is in ERG mode (structured workout) it sends a target
+power. A real trainer makes you hit that power, so with ERG-follow on the
+simulator reports the target instead of your `p` value. Turn it off with `e`
+if you want to test what Zwift does when the rider over- or under-shoots.
+Leaving ERG (free ride / sim mode, or a resistance command) goes back to the
+manual power.
+
+Grade from sim mode is logged but doesn't change the reported power; you set
+the power yourself.
+
+## Pairing with Zwift
+
+1. Flash the board and keep it powered (USB from the laptop is fine).
+2. Turn off any real trainer/power meter nearby so Zwift doesn't grab it.
+3. In Zwift's **Paired Devices** screen:
+   * **Power Source** → select **ZwackESP32**
+   * **Controllable** → select **ZwackESP32** (this enables ERG and grade feedback)
+   * **Cadence** → select **ZwackESP32**
+   * Speed is not needed when a power source is paired (Zwift computes speed from power).
+
+When Zwift connects, the monitor shows `[BLE] Connected` and
+`[FTMS] Control requested -> granted`. Ride, and change power with `p` to see
+your avatar speed up and slow down.
+
+Tip: to check the device without Zwift, use nRF Connect (iOS/Android/desktop):
+it should list FTMS, Cycling Power and Device Information, and enabling
+notifications on Indoor Bike Data shows the values ticking.
+
+## Troubleshooting
+
+* **Zwift doesn't see it:** make sure no phone/tablet is already connected to it,
+  then reset the board. On macOS, Zwift needs Bluetooth permission in
+  System Settings → Privacy & Security → Bluetooth.
+* **Connected but power stays 0:** check `?` isn't showing `paused yes`.
+* **ERG won't let you change power:** that's ERG-follow; type `e`.
+
+## Project layout
+
+```
+platformio.ini   Waveshare S3 (default) + esp32dev environments, NimBLE dependency, monitor settings
+src/main.cpp     BLE services, Control Point handling, simulation, serial console
+```
+
+Tunables (device name, notify interval, power/resistance ranges, wheel
+circumference) are constants at the top of `src/main.cpp`.
+
+## Protocol references
+
+* Bluetooth SIG Fitness Machine Service 1.0 and Cycling Power Service 1.1 specs
+* [michidk/fitsim](https://github.com/michidk/fitsim),
+  [Rafaday/ESP32-FTMS-Bike](https://github.com/Rafaday/ESP32-FTMS-Bike),
+  [Berg0162/DirCon](https://github.com/Berg0162/DirCon) (protocol behaviour only)
