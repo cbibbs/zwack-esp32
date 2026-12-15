@@ -1,6 +1,6 @@
 # ZwackESP32 specification
 
-Status: current as of 2026-12-11. Owner: Christopher. License: MIT (D-045).
+Status: current as of 2026-12-15. Owner: Christopher. License: MIT (D-045).
 Companion files: [DECISIONS.md](DECISIONS.md) (decision log and open questions), [../README.md](../README.md) (how to build, flash, use).
 
 This document records what ZwackESP32 is for, what it must do, and what we have decided about how it does it. It leads the code: every change updates this spec first, then the code, then the README (D-044, see `CLAUDE.md`). If the code and this document ever disagree, that is a bug; fix it in the same pull request.
@@ -33,7 +33,7 @@ Test Zwift (and other training apps) against a trainer whose numbers you control
 | Host link | Native USB on the USB-C port (USB CDC serial) | USB-UART bridge |
 | PlatformIO env | `waveshare_s3_amoled_175c` (default) | `esp32dev` |
 
-The Waveshare board also has a CO5300 466x466 AMOLED with QSPI, a CST9217 touch controller, an AXP2101 PMU, a QMI8658 IMU and audio. The display, touch, the PWR and BOOT buttons and the AXP2101 (power-off and battery gauge) are used (section 6). The IMU and audio aren't. Pin assignments are in `src/ui.cpp` and `src/power.cpp`.
+The Waveshare board also has a CO5300 466x466 AMOLED with QSPI, a CST9217 touch controller, an AXP2101 PMU, a QMI8658 IMU and audio. The display, touch, the PWR and BOOT buttons and the AXP2101 (power-off, battery gauge and charge limit) are used (section 6). The IMU and audio aren't. Pin assignments are in `src/ui.cpp` and `src/power.cpp`.
 
 The board is plugged into the Mac by one USB-C cable, which powers it, flashes it and carries the serial console.
 
@@ -123,10 +123,47 @@ Step 4 of the plan. Built, merged to `main` and checked on the board by Christop
 - The UI lives in `src/ui.h` and `src/ui.cpp`, compiled only when `-DZWACK_UI` is set, with small hooks into `setup()` and `loop()`. It reads the shared simulator state (`SimState sim`, `currentPowerW()`), and touch actions are sent as console commands through `handleCommand`, so serial and touch share one code path (D-029).
 - Touch pins match Waveshare's configuration; the CST9217 needs `setMirrorXY(true, true)` to line up with the display.
 - Libraries: GFX Library for Arduino 1.7.0 (CO5300 display) and SensorLib 0.3.4 (touch), on the stock platform (D-026). It was reviewed on the board before merging (D-028).
-- Physical buttons (D-030): hold PWR 2 s to power off through the AXP2101 (short PWR press powers on); a short BOOT press turns the screen off and on, and touch is ignored while it's off. Lives in `src/power.h`/`src/power.cpp`, compiled only with `-DZWACK_PMU`.
+- Physical buttons (D-030): hold PWR 2 s to power off through the AXP2101 (short PWR press powers on); a short BOOT press turns the screen off and on, and touch is ignored while it's off. The screen also turns off, and the board powers off, by itself when idle (section 6.1). Lives in `src/power.h`/`src/power.cpp`, compiled only with `-DZWACK_PMU`.
 - Battery (D-031): the battery charge in percent shows just under the connection status, in the same text size as rpm and km/h, with a battery icon (green; orange below 30 %, red below 15 %, cyan with a bolt while charging; grey `USB` when no battery is connected). It comes from the AXP2101's built-in fuel gauge, read every 5 s in `power.cpp` (`powerBatteryPercent()`, `powerIsCharging()`). The ERG target line moved down to y = 124 to make room.
 - The README shows an image of the screen (`docs/images/ui.png`, D-032), and of the cadence page (`docs/images/ui-cadence.png`).
 - Cadence page (D-033): a second page, reached by swiping left (right goes back), with page dots at y = 446 on both pages. It shows CADENCE, battery, the reported power, the set cadence (`sim.cadenceRpm`, passed as `UiState.cadenceSetRpm`) in large cyan digits (red with `PAUSED` while paused), - / + that snap to the next multiple of 5 rpm (0-250, hold to repeat), and 70 / 80 / 90 presets. All send `c <rpm>` through `handleCommand`. Speed is not adjustable on the screen: Zwift computes speed from power, so it would change nothing there (`s` in the console still works). Touch buttons fire on release (or after 450 ms held for - / +) so a swipe starting on a button doesn't press it; a swipe is at least 70 px sideways and more than twice the vertical travel.
+
+### 6.1 Idle screen-off and auto power-off
+
+Asked for by Christopher on 2026-12-15 (D-049). The board turns its screen off, and later powers itself off, when nobody is using it. This applies only to the Waveshare env (`-DZWACK_PMU`). On `esp32dev` there is no screen or PMU, so nothing changes.
+
+**Idle profiles.** The timers run only while no BLE client (Zwift) is connected. While Zwift is connected, the board counts as in use and never times out, because Zwift sends commands only when something changes (an ERG target or a grade), so they can be minutes apart in a normal ride.
+
+| Profile | When | Screen off after | Power off after |
+|---|---|---|---|
+| Not connected | No BLE client, not paused | 2 min | 10 min |
+| Paused | No BLE client and paused (the PAUSE button or `x`) | 30 s | 3 min |
+
+The paused profile is shorter because pressing PAUSE means the rider is done for a while. The times are compile-time constants in `src/power.cpp` (no settings screen or serial command), each overridable with a `-D` build flag for testing.
+
+While Zwift is connected the screen stays on, which on an AMOLED risks burn-in if Zwift is left open for hours (Q-010).
+
+**What counts as activity.** Each of these restarts both timers, measured from the latest one:
+
+- Boot.
+- Any touch on the screen, including a tap on a dark screen and a swipe.
+- A BOOT press, or a short PWR press.
+- Any serial console command, including commands from a pacing script on the Mac, and every touch button (they go through the same `handleCommand`).
+- A BLE client connecting or disconnecting. The disconnect matters: without it, a long ride with no touches would end in an immediate power-off when Zwift disconnects.
+
+A change of profile (pausing or resuming) is a command, so it also restarts the timers.
+
+**Screen off.** When the screen-off time passes, the screen turns off the same way BOOT turns it off (panel asleep, nothing redrawn). The difference is that a touch wakes it. That waking touch is only a wake: it doesn't press the button under the finger and doesn't turn the page. A screen turned off with BOOT still ignores touch (D-030), but the idle timers keep running and the power-off warning still turns it on.
+
+**Wake on connect.** If a BLE client connects while the screen is off (for either reason), the screen turns on at once, before power-off.
+
+**Power-off warning.** For the last 30 s before power-off, the screen turns on (even if it was off) and shows a full-screen countdown instead of the normal page: `POWERING OFF` in orange, the seconds left in large digits, `tap to stay on`, and an orange ring around the edge of the round display that drains as time runs out (mockup A of three shown to Christopher, Q-008). Any activity cancels it: a touch anywhere (the touch is not passed to the buttons underneath), BOOT, a PWR tap, a serial command or a BLE connection. After a cancel the normal page comes back and the timers start again.
+
+**Power off.** When the power-off time passes, the board powers off exactly as a 2 s PWR hold does (D-030): `Powering off` on the screen, BLE stopped, then AXP2101 shutdown. A short PWR press turns it back on. This applies on USB too: the AXP2101 cuts the rails even with USB connected. While the board is off, its USB serial port disappears from the Mac, so flashing or a pacing script needs a PWR tap first. The AXP2101 keeps charging the battery from USB while the board is off.
+
+**Battery on USB.** The board usually sits on the Mac's USB cable for days, so the battery would sit at 100 %, which ages a Li-ion cell fastest. The AXP2101 charge target voltage is set to 4.1 V instead of the default 4.2 V at every boot (`setChargeTargetVoltage`). That stops charging at roughly 85 to 90 % of full capacity, which gives a little less runtime on battery and much less ageing. The on-screen percentage comes from the AXP2101 fuel gauge, which may read below 100 % when charging stops (Q-009).
+
+**Serial log.** Each step is logged: `[PWR] Idle: screen off`, `[PWR] Idle: power-off in 30 s`, `[PWR] Idle: power-off cancelled`, `[PWR] Idle: powering off`, and `[UI] Screen on` when a touch or connection wakes it.
 
 ## 7. Acceptance criteria
 
@@ -138,6 +175,7 @@ Step 4 of the plan. Built, merged to `main` and checked on the board by Christop
 6. In a Zwift ERG workout, the reported power follows the target with ERG-follow on, and the manual value with it off.
 7. In free ride, grade changes arrive and are logged. (All of 1 to 8 verified on 2026-12-11.)
 8. (Step 4) The display shows live values and touch changes power, without breaking 1 to 7.
+9. (Idle, section 6.1) With Zwift disconnected and not paused, the screen turns off after 2 min and the board powers off after 10 min, with the countdown for the last 30 s; paused, after 30 s and 3 min. A tap on the dark screen wakes it without pressing a button, Zwift connecting wakes it, any touch cancels the countdown, and while Zwift is connected nothing times out.
 
 ## 8. Plan and ownership
 

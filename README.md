@@ -42,7 +42,8 @@ octal PSRAM, 32 MB flash, native USB on the USB-C port). Plug it into the
 laptop with a USB-C data cable; that one cable powers it, flashes it and carries
 the serial console. The AMOLED display and touch screen show live values and
 control power and cadence, the PWR and BOOT buttons power the board off and
-toggle the screen, and the AXP2101 power chip supplies the battery percentage
+toggle the screen, the board turns its screen off and powers itself off when
+idle, and the AXP2101 power chip supplies the battery percentage
 (see [On-board display and touch](#on-board-display-and-touch)). The IMU and
 audio aren't used.
 
@@ -190,6 +191,29 @@ Physical buttons:
   back on); a short press of **BOOT** turns the screen off and on (touch is
   ignored while it's off).
 
+Idle screen-off and power-off (only while Zwift is **not** connected; while
+it's connected nothing times out):
+
+| | Screen off after | Power off after |
+|---|---|---|
+| Not paused | 2 min | 10 min |
+| Paused (**PAUSE** or `x`) | 30 s | 3 min |
+
+* Any touch, a **BOOT** or short **PWR** press, any console command (including
+  a pacing script's) and Zwift connecting or disconnecting restart both timers.
+* When the screen has gone dark by itself, a tap turns it back on. That tap
+  only wakes it; it doesn't press the button under your finger. Zwift
+  connecting also turns it back on.
+* For the last 30 s before power-off the screen shows `POWERING OFF` with a
+  countdown and an orange ring that drains around the edge. Tap anywhere (or
+  press BOOT) to stay on.
+* It powers off on USB too. Tap **PWR** to turn it back on; until then its
+  serial port is gone, so tap PWR before flashing or starting a pacing script.
+* Battery charging stops at 4.1 V instead of 4.2 V (about 85 to 90 % of full)
+  so the battery ages more slowly while it lives on USB. The percentage may not
+  reach 100.
+* The times are constants at the top of `src/power.cpp`.
+
 Taps go through the same command handler as the serial console, so the
 console and the screen always agree. The UI is built only in the
 `waveshare_s3_amoled_175c` environment (`-DZWACK_UI`, plus the GFX Library for
@@ -221,6 +245,9 @@ notifications on Indoor Bike Data shows the values ticking.
   System Settings → Privacy & Security → Bluetooth.
 * **Connected but power stays 0:** check `?` isn't showing `paused yes`.
 * **ERG won't let you change power:** that's ERG-follow; type `e`.
+* **Serial port gone, or the screen is dark:** the board turned its screen off
+  or powered itself off after sitting idle with Zwift disconnected. Tap the
+  screen, or tap **PWR** if it powered off.
 
 ## Project layout
 
@@ -228,7 +255,7 @@ notifications on Indoor Bike Data shows the values ticking.
 platformio.ini   Waveshare S3 (default) + esp32dev environments, NimBLE dependency, monitor settings
 src/main.cpp     BLE services, Control Point handling, simulation, serial console
 src/ui.h, ui.cpp  On-board AMOLED display + touch UI (Waveshare env only)
-src/power.h, power.cpp  PWR-button power-off, battery % (AXP2101) and BOOT screen toggle (Waveshare env only)
+src/power.h, power.cpp  PWR-button power-off, battery % and charge limit (AXP2101), BOOT screen toggle, idle screen-off and power-off (Waveshare env only)
 docs/images/ui.png      Main-page image used at the top of this README
 docs/images/ui-cadence.png  Cadence-page image next to it
 docs/SPEC.md, DECISIONS.md   Specification and decision log

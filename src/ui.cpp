@@ -34,6 +34,14 @@
 // to the next multiple of CADENCE_STEP_RPM (hold to repeat), presets set it
 // directly. All of them send the same commands as the serial console.
 //
+// Idle power-off countdown (SPEC 6.1), shown instead of either page:
+//
+//                       POWERING OFF
+//                            20
+//                          seconds
+//                      tap to stay on
+//        (orange ring around the edge, draining as time runs out)
+//
 // Buttons act when the finger lifts (or, for - / +, once held), so a swipe
 // that starts on a button does not press it.
 
@@ -122,6 +130,8 @@ static TouchDrvCST92xx  touch;
 static bool             touchOk = false;
 static UiCommandFn      sendCommand = nullptr;
 static bool             screenOn    = true;
+static bool             touchWakes  = false;  // screen is off and a touch turns it on
+static uint32_t         touchCount  = 0;      // new presses seen (uiTouchCount)
 
 // ---------------------------------------------------------------------------
 // Hit areas
@@ -315,11 +325,41 @@ static void renderCadence(const UiState& s) {
   }
 }
 
+// Arc of the edge ring from a0 to a1 degrees (0 = 3 o'clock, clockwise),
+// with 0 <= a0 < a1 <= 720; split at 360 so fillArc never has to wrap.
+static void ringArc(float a0, float a1, uint16_t color) {
+  const int16_t r1 = 226, r2 = 212;
+  if (a1 <= 360.0f) {
+    canvas->fillArc(233, 233, r1, r2, a0, min(a1, 359.9f), color);
+  } else {
+    canvas->fillArc(233, 233, r1, r2, a0, 359.9f, color);
+    canvas->fillArc(233, 233, r1, r2, 0.0f, a1 - 360.0f, color);
+  }
+}
+
+static void renderCountdown(const UiState& s) {
+  char buf[8];
+  float frac = s.powerOffWarnSec > 0
+                   ? constrain(static_cast<float>(s.powerOffInSec) / s.powerOffWarnSec, 0.0f, 1.0f)
+                   : 0.0f;
+  canvas->fillArc(233, 233, 226, 212, 0.0f, 360.0f, C_DARK);  // track for the drained part
+  if (frac > 0.0f) ringArc(270.0f, 270.0f + 360.0f * frac, C_ORANGE);  // from 12 o'clock
+  textCentered("POWERING OFF", 233, 120, 3, C_ORANGE);
+  snprintf(buf, sizeof(buf), "%d", s.powerOffInSec);
+  textCentered(buf, 233, 225, 12, C_WHITE);
+  textCentered("seconds", 233, 300, 3, C_GREY);
+  textCentered("tap to stay on", 233, 360, 3, C_WHITE);
+}
+
 static void render(const UiState& s) {
   canvas->fillScreen(C_BLACK);
-  if (page == Page::Main) renderMain(s);
-  else                    renderCadence(s);
-  pageDots();
+  if (s.powerOffInSec >= 0) {
+    renderCountdown(s);
+  } else {
+    if (page == Page::Main) renderMain(s);
+    else                    renderCadence(s);
+    pageDots();
+  }
   canvas->flush();
 }
 
@@ -397,9 +437,17 @@ static void pollTouch(const UiState& s) {
 
   if (!touching) {  // new press
     touching = true;
+    touchCount++;
     startX = lastX = x;
     startY = lastY = y;
     swiped = repeated = false;
+    if (s.powerOffInSec >= 0) {
+      // Countdown on screen: this touch cancels it (power.cpp sees the
+      // count change) and must not press the button that reappears under it.
+      swiped = true;
+      held = Hit::None;
+      return;
+    }
     held = hitTest(x, y);
     pressStart = lastRepeat = now;
     if (held != Hit::None) forceRedraw = true;  // show the pressed state
@@ -479,11 +527,35 @@ static bool sameState(const UiState& a, const UiState& b) {
          static_cast<int>(a.cadenceSetRpm) == static_cast<int>(b.cadenceSetRpm) &&
          static_cast<int>(a.speedKph * 10) == static_cast<int>(b.speedKph * 10) &&
          static_cast<int>(a.gradePct * 10) == static_cast<int>(b.gradePct * 10) &&
-         a.batteryPct == b.batteryPct && a.charging == b.charging;
+         a.batteryPct == b.batteryPct && a.charging == b.charging &&
+         a.powerOffInSec == b.powerOffInSec;
+}
+
+// Screen off after idling: a touch turns it back on. The touch is treated as
+// already used (like a finished swipe), so lifting the finger presses nothing.
+static void pollWakeTouch() {
+  if (!touchOk || !touchWakes) return;
+  uint32_t now = millis();
+  if (now - lastTouchPoll < TOUCH_POLL_MS) return;
+  lastTouchPoll = now;
+  int16_t x = 0, y = 0;
+  if (touch.getPoint(&x, &y, 1) <= 0) return;
+  touchCount++;
+  uiSetScreenOn(true);
+  Serial.println("[UI] Woken by touch");
+  touching = true;
+  swiped = true;
+  held = Hit::None;
+  startX = lastX = x;
+  startY = lastY = y;
 }
 
 void uiLoop(const UiState& s) {
-  if (!canvas || !screenOn) return;
+  if (!canvas) return;
+  if (!screenOn) {
+    pollWakeTouch();
+    if (!screenOn) return;
+  }
   pollTouch(s);
 
   static uint32_t lastDraw = 0;
@@ -507,9 +579,10 @@ void uiShowMessage(const char* msg) {
   canvas->flush();
 }
 
-void uiSetScreenOn(bool on) {
+void uiSetScreenOn(bool on, bool wakeOnTouch) {
   if (!canvas || on == screenOn) return;
   screenOn = on;
+  touchWakes = !on && wakeOnTouch;
   if (on) {
     panel->displayOn();
     panel->setBrightness(BRIGHTNESS);
@@ -524,5 +597,7 @@ void uiSetScreenOn(bool on) {
 }
 
 bool uiIsScreenOn() { return canvas ? screenOn : false; }
+
+uint32_t uiTouchCount() { return touchCount; }
 
 #endif  // ZWACK_UI

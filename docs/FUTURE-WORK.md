@@ -69,6 +69,14 @@ flags, the 16-bit UUID list and the FTMS service data use 16 bytes, leaving
 room for a name of up to 13 characters before it would need to move to the
 scan response.
 
+## Changeable idle timeouts (D-049)
+
+The idle screen-off and power-off times (SPEC 6.1) are compile-time
+constants, which Christopher chose "for now" on 2026-12-15. If they need
+changing without a rebuild, the likely shape is a serial command that saves
+them to NVS (`Preferences`), in line with D-025 (serial and touch only). A
+settings screen would need a mockup first.
+
 ## Documentation fixes
 
 - README "Build and flash": lead with `pipx install platformio` (brew was
