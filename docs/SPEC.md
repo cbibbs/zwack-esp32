@@ -132,16 +132,15 @@ Step 4 of the plan. Built, merged to `main` and checked on the board by Christop
 
 Asked for by Christopher on 2026-12-15 (D-049). The board turns its screen off, and later powers itself off, when nobody is using it. This applies only to the Waveshare env (`-DZWACK_PMU`). On `esp32dev` there is no screen or PMU, so nothing changes.
 
-**Idle profiles.** The timers run only while no BLE client (Zwift) is connected. While Zwift is connected, the board counts as in use and never times out, because Zwift sends commands only when something changes (an ERG target or a grade), so they can be minutes apart in a normal ride.
+**Idle profiles.** The power-off timer runs only while no BLE client (Zwift) is connected. While Zwift is connected, the board counts as in use and never powers off, because Zwift sends commands only when something changes (an ERG target or a grade), so they can be minutes apart in a normal ride.
 
 | Profile | When | Screen off after | Power off after |
 |---|---|---|---|
 | Not connected | No BLE client, not paused | 2 min | 10 min |
 | Paused | No BLE client and paused (the PAUSE button or `x`) | 30 s | 3 min |
+| Connected and paused | Zwift connected, paused | 2 min | never |
 
-The paused profile is shorter because pressing PAUSE means the rider is done for a while. The times are compile-time constants in `src/power.cpp` (no settings screen or serial command), each overridable with a `-D` build flag for testing.
-
-While Zwift is connected the screen stays on, which on an AMOLED risks burn-in if Zwift is left open for hours (Q-010).
+The paused profile is shorter because pressing PAUSE means the rider is done for a while. Connected and paused only turns the screen off (burn-in, below); resuming (`x`, the GO button, or the app's Start/Resume) turns it back on. The times are compile-time constants in `src/power.cpp` (no settings screen or serial command), each overridable with a `-D` build flag for testing.
 
 **What counts as activity.** Each of these restarts both timers, measured from the latest one:
 
@@ -163,6 +162,11 @@ A change of profile (pausing or resuming) is a command, so it also restarts the 
 
 **Battery on USB.** The board usually sits on the Mac's USB cable for days, so the battery would sit at 100 %, which ages a Li-ion cell fastest. The AXP2101 charge target voltage is set to 4.1 V instead of the default 4.2 V at every boot (`setChargeTargetVoltage`). That stops charging at roughly 85 to 90 % of full capacity, which gives a little less runtime on battery and much less ageing. The on-screen percentage comes from the AXP2101 fuel gauge, which may read below 100 % when charging stops (D-051).
 
+**Burn-in protection** (D-052). AMOLED pixels wear with time and brightness, so anything drawn in the same place for hours (the status text, battery icon, - / + rings, ERG and PAUSE pills) can leave a ghost. Besides the screen-off above:
+
+- *Dim when untouched.* While a client is connected, the screen drops to about 25 % brightness (45 of 255, full is 180) after 60 s with no touch. A touch, a BOOT press that turns the screen on, a new or changed ERG target, a connect, a pause or a resume bring it back to full at once. The touch that brightens it also acts as usual, because the page is still readable when dim.
+- *Pixel shift.* The whole picture moves to the next of nine positions, 3 px apart (offsets -3, 0 and +3 in x and y), once a minute, on every page and the countdown. Edges that would leave the panel are cut off (the round panel's corners aren't visible anyway) and the uncovered strip is black. Touch targets don't move; they are larger than the shift.
+
 **Serial log.** Each step is logged: `[PWR] Idle: screen off`, `[PWR] Idle: power-off in 30 s`, `[PWR] Idle: power-off cancelled`, `[PWR] Idle: powering off`, and `[UI] Screen on` when a touch or connection wakes it.
 
 ## 7. Acceptance criteria
@@ -175,7 +179,7 @@ A change of profile (pausing or resuming) is a command, so it also restarts the 
 6. In a Zwift ERG workout, the reported power follows the target with ERG-follow on, and the manual value with it off.
 7. In free ride, grade changes arrive and are logged. (All of 1 to 8 verified on 2026-12-11.)
 8. (Step 4) The display shows live values and touch changes power, without breaking 1 to 7.
-9. (Idle, section 6.1) With Zwift disconnected and not paused, the screen turns off after 2 min and the board powers off after 10 min, with the countdown for the last 30 s; paused, after 30 s and 3 min. A tap on the dark screen wakes it without pressing a button, Zwift connecting wakes it, any touch cancels the countdown, and while Zwift is connected nothing times out.
+9. (Idle, section 6.1) With Zwift disconnected and not paused, the screen turns off after 2 min and the board powers off after 10 min, with the countdown for the last 30 s; paused, after 30 s and 3 min. A tap on the dark screen wakes it without pressing a button, Zwift connecting wakes it, and any touch cancels the countdown. While Zwift is connected it never powers off; the screen dims after 1 min without a touch and turns off after 2 min if paused. The picture shifts by a few pixels once a minute.
 
 ## 8. Plan and ownership
 

@@ -42,6 +42,9 @@
 //                      tap to stay on
 //        (orange ring around the edge, draining as time runs out)
 //
+// Burn-in protection (D-052): while connected the screen dims after a minute
+// without a touch, and the whole picture shifts by a few pixels once a minute.
+//
 // Buttons act when the finger lifts (or, for - / +, once held), so a swipe
 // that starts on a button does not press it.
 
@@ -98,6 +101,11 @@ static const int16_t LCD_H = 466;
 static const int16_t LCD_COL_OFFSET = 6;  // CO5300 panel window offset (Waveshare examples)
 
 static const uint8_t  BRIGHTNESS      = 180;  // 0-255
+// Burn-in protection (SPEC 6.1, D-052).
+static const uint8_t  DIM_BRIGHTNESS  = 45;     // ~25 % of full
+static const uint32_t DIM_AFTER_MS    = 60000;  // connected, no touch for this long
+static const uint32_t SHIFT_PERIOD_MS = 60000;  // picture moves once a minute
+static const int      SHIFT_PX        = 3;      // offsets -3, 0, +3 in x and y
 static const int      POWER_STEP_W    = 10;
 static const int      CADENCE_STEP_RPM = 5;
 static const int      CADENCE_MAX_RPM = 250;  // same limit as the console's 'c'
@@ -132,6 +140,9 @@ static UiCommandFn      sendCommand = nullptr;
 static bool             screenOn    = true;
 static bool             touchWakes  = false;  // screen is off and a touch turns it on
 static uint32_t         touchCount  = 0;      // new presses seen (uiTouchCount)
+static uint32_t         attentionAt = 0;      // last touch or notable change (dimming)
+static bool             dimmed      = false;
+static int              shiftIdx    = 4;      // 0-8; 4 = no offset
 
 // ---------------------------------------------------------------------------
 // Hit areas
@@ -351,6 +362,32 @@ static void renderCountdown(const UiState& s) {
   textCentered("tap to stay on", 233, 360, 3, C_WHITE);
 }
 
+// Pixel shift (D-052): move the finished frame by (dx, dy) in the canvas
+// buffer before it is flushed; pixels pushed off the edge are dropped and the
+// uncovered strip is black.
+static void copyRow(uint16_t* dst, const uint16_t* src, int dx) {
+  if (dx >= 0) {
+    memmove(dst + dx, src, (LCD_W - dx) * sizeof(uint16_t));
+    memset(dst, 0, dx * sizeof(uint16_t));
+  } else {
+    memmove(dst, src - dx, (LCD_W + dx) * sizeof(uint16_t));
+    memset(dst + LCD_W + dx, 0, -dx * sizeof(uint16_t));
+  }
+}
+
+static void shiftFrame(int dx, int dy) {
+  uint16_t* fb = canvas->getFramebuffer();
+  if (!fb || (dx == 0 && dy == 0)) return;
+  // Walk rows so each source row is read before it is overwritten.
+  for (int i = 0; i < LCD_H; i++) {
+    int y  = dy > 0 ? LCD_H - 1 - i : i;
+    int sy = y - dy;
+    uint16_t* row = fb + y * LCD_W;
+    if (sy < 0 || sy >= LCD_H) memset(row, 0, LCD_W * sizeof(uint16_t));
+    else                       copyRow(row, fb + sy * LCD_W, dx);
+  }
+}
+
 static void render(const UiState& s) {
   canvas->fillScreen(C_BLACK);
   if (s.powerOffInSec >= 0) {
@@ -360,6 +397,7 @@ static void render(const UiState& s) {
     else                    renderCadence(s);
     pageDots();
   }
+  shiftFrame((shiftIdx % 3 - 1) * SHIFT_PX, (shiftIdx / 3 - 1) * SHIFT_PX);
   canvas->flush();
 }
 
@@ -438,6 +476,7 @@ static void pollTouch(const UiState& s) {
   if (!touching) {  // new press
     touching = true;
     touchCount++;
+    attentionAt = now;
     startX = lastX = x;
     startY = lastY = y;
     swiped = repeated = false;
@@ -541,7 +580,7 @@ static void pollWakeTouch() {
   int16_t x = 0, y = 0;
   if (touch.getPoint(&x, &y, 1) <= 0) return;
   touchCount++;
-  uiSetScreenOn(true);
+  uiSetScreenOn(true);  // also restarts the dimming timer
   Serial.println("[UI] Woken by touch");
   touching = true;
   swiped = true;
@@ -560,6 +599,26 @@ void uiLoop(const UiState& s) {
 
   static uint32_t lastDraw = 0;
   uint32_t now = millis();
+
+  // Dim when untouched while connected (D-052). An ERG target change, a
+  // connect, a pause or a resume counts as attention, like a touch.
+  if (haveLast && (s.connected != lastState.connected || s.paused != lastState.paused ||
+                   s.hasTargetPower != lastState.hasTargetPower ||
+                   s.targetPowerW != lastState.targetPowerW))
+    attentionAt = now;
+  bool wantDim = s.connected && s.powerOffInSec < 0 && now - attentionAt >= DIM_AFTER_MS;
+  if (wantDim != dimmed) {
+    dimmed = wantDim;
+    panel->setBrightness(dimmed ? DIM_BRIGHTNESS : BRIGHTNESS);
+    Serial.println(dimmed ? "[UI] Dimmed" : "[UI] Full brightness");
+  }
+
+  // Pixel shift: next of nine positions once a minute.
+  int idx = static_cast<int>((now / SHIFT_PERIOD_MS) % 9);
+  if (idx != shiftIdx) {
+    shiftIdx = idx;
+    forceRedraw = true;
+  }
   if (now - lastDraw < REDRAW_MIN_MS) return;
   bool changed = !haveLast || !sameState(s, lastState);
   if (!changed && !forceRedraw && now - lastDraw < REDRAW_IDLE_MS) return;
@@ -586,6 +645,8 @@ void uiSetScreenOn(bool on, bool wakeOnTouch) {
   if (on) {
     panel->displayOn();
     panel->setBrightness(BRIGHTNESS);
+    dimmed = false;
+    attentionAt = millis();
     held = Hit::None;      // drop any touch that was in progress
     touching = false;
     forceRedraw = true;    // repaint on the next uiLoop()

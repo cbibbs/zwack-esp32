@@ -191,13 +191,14 @@ Physical buttons:
   back on); a short press of **BOOT** turns the screen off and on (touch is
   ignored while it's off).
 
-Idle screen-off and power-off (only while Zwift is **not** connected; while
-it's connected nothing times out):
+Idle screen-off and power-off:
 
 | | Screen off after | Power off after |
 |---|---|---|
-| Not paused | 2 min | 10 min |
-| Paused (**PAUSE** or `x`) | 30 s | 3 min |
+| Zwift not connected, not paused | 2 min | 10 min |
+| Zwift not connected, paused (**PAUSE** or `x`) | 30 s | 3 min |
+| Zwift connected, paused | 2 min | never |
+| Zwift connected, riding | never | never |
 
 * Any touch, a **BOOT** or short **PWR** press, any console command (including
   a pacing script's) and Zwift connecting or disconnecting restart both timers.
@@ -213,6 +214,16 @@ it's connected nothing times out):
   so the battery ages more slowly while it lives on USB. The percentage may not
   reach 100.
 * The times are constants at the top of `src/power.cpp`.
+
+Burn-in protection for the AMOLED:
+
+* While Zwift is connected the screen dims to about 25 % after a minute
+  without a touch. A touch, a new ERG target, pausing or resuming brings it
+  back to full brightness.
+* The whole picture moves a few pixels once a minute, so nothing sits on the
+  same pixels for hours.
+* Resuming while connected (GO, `x` or Zwift) turns a paused-dark screen back
+  on.
 
 Taps go through the same command handler as the serial console, so the
 console and the screen always agree. The UI is built only in the

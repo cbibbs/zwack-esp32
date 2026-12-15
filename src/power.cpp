@@ -13,11 +13,12 @@
 // to fire at 2 s and polled. Without a PMU the GPIO3 level is timed instead,
 // and power-off falls back to deep sleep with wake on GPIO3.
 //
-// Idle timeouts (SPEC 6.1, D-049): while no BLE client is connected, the
+// Idle timeouts (SPEC 6.1, D-049, D-052): while no BLE client is connected, the
 // screen turns off after a while and the board later powers off through the
 // same path as a PWR hold, with a countdown on screen for the last 30 s.
 // Touch, BOOT, a PWR tap, any console or touch command, and a BLE connect or
-// disconnect restart the timers. Times can be overridden with -D for testing.
+// disconnect restart the timers. While connected and paused, only the screen
+// turns off. Times can be overridden with -D for testing.
 #ifdef ZWACK_PMU
 
 #include "power.h"
@@ -57,6 +58,9 @@ static const uint32_t BATTERY_POLL_MS   = 5000;
 #ifndef PAUSED_POWER_OFF_S
 #define PAUSED_POWER_OFF_S  180
 #endif
+#ifndef CONNECTED_PAUSED_SCREEN_OFF_S
+#define CONNECTED_PAUSED_SCREEN_OFF_S 120  // connected and paused: screen only (burn-in)
+#endif
 #ifndef POWER_OFF_WARNING_S
 #define POWER_OFF_WARNING_S 30    // countdown before an idle power-off
 #endif
@@ -77,6 +81,7 @@ static bool     idleScreenDone = false;  // screen already turned off this idle 
 static int      countdownSec   = -1;     // power-off countdown, -1 = none
 static uint32_t seenTouches    = 0;      // uiTouchCount() at the last check
 static bool     wasConnected   = false;
+static bool     wasPaused      = false;
 
 static bool pwrPressed() { return digitalRead(PIN_PWR_KEY) == HIGH; }
 
@@ -238,6 +243,14 @@ static void pollIdle(bool connected, bool paused) {
     seenTouches = touches;
     powerNoteActivity();
   }
+  if (paused != wasPaused) {  // also catches the app's Start/Resume
+    wasPaused = paused;
+    powerNoteActivity();
+    if (connected && !paused && !uiIsScreenOn()) {
+      Serial.println("[PWR] Resumed: screen on");
+      uiSetScreenOn(true);
+    }
+  }
   if (connected != wasConnected) {
     wasConnected = connected;
     powerNoteActivity();
@@ -246,7 +259,19 @@ static void pollIdle(bool connected, bool paused) {
       uiSetScreenOn(true);
     }
   }
-  if (connected) return;  // Zwift connected: in use, no timeouts
+  if (connected) {
+    // Zwift connected: in use, never powers off. If paused, only the screen
+    // turns off, so a static picture doesn't burn in (D-052).
+    if (paused && !idleScreenDone &&
+        millis() - idleSince >= CONNECTED_PAUSED_SCREEN_OFF_S * 1000UL) {
+      idleScreenDone = true;
+      if (uiIsScreenOn()) {
+        Serial.println("[PWR] Connected and paused: screen off");
+        uiSetScreenOn(false, true);  // a touch wakes it
+      }
+    }
+    return;
+  }
 
   const uint32_t screenOffMs = (paused ? PAUSED_SCREEN_OFF_S : IDLE_SCREEN_OFF_S) * 1000UL;
   const uint32_t powerOffMs  = (paused ? PAUSED_POWER_OFF_S : IDLE_POWER_OFF_S) * 1000UL;
