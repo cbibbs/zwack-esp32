@@ -62,7 +62,7 @@ static const uint32_t BATTERY_POLL_MS   = 5000;
 #endif
 
 // Charge target: 4.1 V instead of the AXP2101's 4.2 V default, so a battery
-// that sits on USB for days isn't held at 100 % (SPEC 6.1, Q-009).
+// that sits on USB for days isn't held at 100 % (SPEC 6.1, D-051).
 static const uint8_t CHARGE_TARGET = XPOWERS_AXP2101_CHG_VOL_4V1;
 
 static XPowersPMU pmu;
