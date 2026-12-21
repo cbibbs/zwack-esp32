@@ -1,6 +1,6 @@
 # ZwackESP32 specification
 
-Status: current as of 2026-12-15. Owner: Christopher. License: MIT (D-045).
+Status: current as of 2026-12-21. Owner: Christopher. License: MIT (D-045).
 Companion files: [DECISIONS.md](DECISIONS.md) (decision log and open questions), [../README.md](../README.md) (how to build, flash, use).
 
 This document records what ZwackESP32 is for, what it must do, and what we have decided about how it does it. It leads the code: every change updates this spec first, then the code, then the README (D-044, see `CLAUDE.md`). If the code and this document ever disagree, that is a bug; fix it in the same pull request.
@@ -165,6 +165,7 @@ A change of profile (pausing or resuming) is a command, so it also restarts the 
 **Burn-in protection** (D-052). AMOLED pixels wear with time and brightness, so anything drawn in the same place for hours (the status text, battery icon, - / + rings, ERG and PAUSE pills) can leave a ghost. Besides the screen-off above:
 
 - *Dim when untouched.* While a client is connected, the screen drops to about 25 % brightness (45 of 255, full is 180) after 60 s with no touch. A touch, a BOOT press that turns the screen on, a new or changed ERG target, a connect, a pause or a resume bring it back to full at once. The touch that brightens it also acts as usual, because the page is still readable when dim.
+- *Quiet static parts* (D-055, mockup B chosen by Christopher). Toggle pills are never solid: an active pill (ERG on, GO while paused, the current cadence preset) is a 3 px ring with its label in the pill's colour (orange, red, cyan), and an inactive pill is a 2 px dim grey ring with a grey label. The parts that never change are drawn dim: `CONNECTED` in dark green (`0x0400`), the `CADENCE` title in dark cyan (`0x0410`), the battery outline and percentage in grey (the coloured charge fill is unchanged), the - / + rings in dim grey (`0x4208`) with grey symbols, and the page dots in grey (current) and dim grey (other). Live values (power, ERG target, cadence, grade, speed) keep their bright colours. This lights about a quarter of the pixels the solid ERG pill did, and the pill's interior is exactly what pixel shift can't help.
 - *Pixel shift.* The whole picture moves to the next of nine positions, 3 px apart (offsets -3, 0 and +3 in x and y), once a minute, on every page and the countdown. Edges that would leave the panel are cut off (the round panel's corners aren't visible anyway) and the uncovered strip is black. Touch targets don't move; they are larger than the shift.
 
 **Serial log.** Each step is logged: `[PWR] Idle: screen off`, `[PWR] Idle: power-off in 30 s`, `[PWR] Idle: power-off cancelled`, `[PWR] Idle: powering off`, and `[UI] Screen on` when a touch or connection wakes it.
