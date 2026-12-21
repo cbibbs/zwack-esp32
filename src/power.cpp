@@ -12,6 +12,13 @@
 // the 2 s hold is detected in firmware: the PMU's PKEY long-press IRQ is set
 // to fire at 2 s and polled. Without a PMU the GPIO3 level is timed instead,
 // and power-off falls back to deep sleep with wake on GPIO3.
+//
+// Idle timeouts (SPEC 6.1, D-049, D-052): while no BLE client is connected, the
+// screen turns off after a while and the board later powers off through the
+// same path as a PWR hold, with a countdown on screen for the last 30 s.
+// Touch, BOOT, a PWR tap, any console or touch command, and a BLE connect or
+// disconnect restart the timers. While connected and paused, only the screen
+// turns off. Times can be overridden with -D for testing.
 #ifdef ZWACK_PMU
 
 #include "power.h"
@@ -38,11 +45,43 @@ static const uint32_t BOOT_SHORT_MAX_MS = 1000;  // longer presses are ignored
 static const uint32_t RELEASE_WAIT_MS   = 8000;
 static const uint32_t BATTERY_POLL_MS   = 5000;
 
+// Idle timeouts in seconds (SPEC 6.1).
+#ifndef IDLE_SCREEN_OFF_S
+#define IDLE_SCREEN_OFF_S   120   // not connected, not paused
+#endif
+#ifndef IDLE_POWER_OFF_S
+#define IDLE_POWER_OFF_S    600
+#endif
+#ifndef PAUSED_SCREEN_OFF_S
+#define PAUSED_SCREEN_OFF_S 30    // not connected, paused
+#endif
+#ifndef PAUSED_POWER_OFF_S
+#define PAUSED_POWER_OFF_S  180
+#endif
+#ifndef CONNECTED_PAUSED_SCREEN_OFF_S
+#define CONNECTED_PAUSED_SCREEN_OFF_S 120  // connected and paused: screen only (burn-in)
+#endif
+#ifndef POWER_OFF_WARNING_S
+#define POWER_OFF_WARNING_S 30    // countdown before an idle power-off
+#endif
+
+// Charge target: 4.1 V instead of the AXP2101's 4.2 V default, so a battery
+// that sits on USB for days isn't held at 100 % (SPEC 6.1, D-051).
+static const uint8_t CHARGE_TARGET = XPOWERS_AXP2101_CHG_VOL_4V1;
+
 static XPowersPMU pmu;
 static bool       pmuOk = false;
 static int        batteryPct = -1;
 static bool       charging   = false;
 static volatile bool shuttingDown = false;
+
+// Idle timer state (only touched from loop()).
+static uint32_t idleSince      = 0;      // millis() of the last activity
+static bool     idleScreenDone = false;  // screen already turned off this idle spell
+static int      countdownSec   = -1;     // power-off countdown, -1 = none
+static uint32_t seenTouches    = 0;      // uiTouchCount() at the last check
+static bool     wasConnected   = false;
+static bool     wasPaused      = false;
 
 static bool pwrPressed() { return digitalRead(PIN_PWR_KEY) == HIGH; }
 
@@ -90,7 +129,17 @@ static void deepSleepUntilPwr() {
   for (;;) {}
 }
 
+void powerNoteActivity() {
+  idleSince = millis();
+  idleScreenDone = false;
+  if (countdownSec >= 0) {
+    countdownSec = -1;
+    Serial.println("[PWR] Idle: power-off cancelled");
+  }
+}
+
 void powerBegin() {
+  idleSince = millis();
   pinMode(PIN_PWR_KEY, INPUT);         // external 10K pull-up + BSS138
   pinMode(PIN_BOOT_KEY, INPUT_PULLUP);
 
@@ -105,7 +154,9 @@ void powerBegin() {
   pmu.clearIrqStatus();
   pmu.setIrqLevelTime(XPOWERS_AXP2101_IRQ_TIME_2S);   // long-press IRQ after 2 s
   pmu.setPowerKeyPressOnTime(XPOWERS_POWERON_128MS);  // short press powers on
-  pmu.enableIRQ(XPOWERS_AXP2101_PKEY_LONG_IRQ);
+  // Long press = power off; short press = activity (restarts the idle timers).
+  pmu.enableIRQ(XPOWERS_AXP2101_PKEY_LONG_IRQ | XPOWERS_AXP2101_PKEY_SHORT_IRQ);
+  pmu.setChargeTargetVoltage(CHARGE_TARGET);
   // Battery: detection and voltage ADC. The built-in fuel gauge (percentage)
   // is on by default after reset; XPowersLib 0.3.3 has no call to toggle it.
   pmu.enableBattDetection();
@@ -127,8 +178,10 @@ static void pollPwr() {
     lastPoll = now;
     pmu.getIrqStatus();
     bool longPress = pmu.isPekeyLongPressIrq();
+    bool shortPress = pmu.isPekeyShortPressIrq();
     pmu.clearIrqStatus();
     if (longPress) powerOff();
+    if (shortPress) powerNoteActivity();
     return;
   }
   static uint32_t pressedSince = 0;
@@ -136,6 +189,7 @@ static void pollPwr() {
     pressedSince = 0;
   } else if (pressedSince == 0) {
     pressedSince = now ? now : 1;
+    powerNoteActivity();
   } else if (now - pressedSince >= PWR_HOLD_MS) {
     powerOff();
   }
@@ -147,6 +201,7 @@ static void pollBoot() {
   static bool     lastRaw   = false;
   static uint32_t rawSince  = 0;
   static uint32_t pressedAt = 0;
+  static bool     cancelled = false;  // this press already cancelled a countdown
 
   uint32_t now = millis();
   bool raw = digitalRead(PIN_BOOT_KEY) == LOW;
@@ -159,8 +214,17 @@ static void pollBoot() {
   stable = raw;
   if (stable) {
     pressedAt = now;
+    // During the power-off countdown BOOT cancels it as soon as it goes down
+    // (so a press in the last moment still counts), and its release doesn't
+    // toggle the screen.
+    cancelled = countdownSec >= 0;
+    if (cancelled) powerNoteActivity();
+  } else if (cancelled) {
+    cancelled = false;
   } else if (now - pressedAt <= BOOT_SHORT_MAX_MS) {
-    uiSetScreenOn(!uiIsScreenOn());
+    // A countdown that started while BOOT was held: just cancel it.
+    if (countdownSec < 0) uiSetScreenOn(!uiIsScreenOn());
+    powerNoteActivity();
   }
 }
 
@@ -179,11 +243,89 @@ static void pollBattery() {
   charging = pmu.isCharging();
 }
 
-void powerLoop() {
+// Idle timers (SPEC 6.1). Runs after the buttons, so a press in this loop
+// has already restarted them.
+static void pollIdle(bool connected, bool paused) {
+  uint32_t touches = uiTouchCount();
+  if (touches != seenTouches) {
+    seenTouches = touches;
+    powerNoteActivity();
+  }
+  if (paused != wasPaused) {  // also catches the app's Start/Resume
+    wasPaused = paused;
+    powerNoteActivity();
+    if (connected && !paused && !uiIsScreenOn()) {
+      Serial.println("[PWR] Resumed: screen on");
+      uiSetScreenOn(true);
+    }
+  }
+  if (connected != wasConnected) {
+    wasConnected = connected;
+    powerNoteActivity();
+    if (connected && !uiIsScreenOn()) {
+      Serial.println("[PWR] Client connected: screen on");
+      uiSetScreenOn(true);
+    }
+  }
+  if (connected) {
+    // Zwift connected: in use, never powers off. If paused, only the screen
+    // turns off, so a static picture doesn't burn in (D-052).
+    if (paused && !idleScreenDone &&
+        millis() - idleSince >= CONNECTED_PAUSED_SCREEN_OFF_S * 1000UL) {
+      idleScreenDone = true;
+      if (uiIsScreenOn()) {
+        Serial.println("[PWR] Connected and paused: screen off");
+        uiSetScreenOn(false, true);  // a touch wakes it
+      }
+    }
+    return;
+  }
+
+  const uint32_t screenOffMs = (paused ? PAUSED_SCREEN_OFF_S : IDLE_SCREEN_OFF_S) * 1000UL;
+  const uint32_t powerOffMs  = (paused ? PAUSED_POWER_OFF_S : IDLE_POWER_OFF_S) * 1000UL;
+  const uint32_t warnMs      = POWER_OFF_WARNING_S * 1000UL;
+  const uint32_t idleMs      = millis() - idleSince;
+
+  if (idleMs >= powerOffMs) {
+    // A client may have connected after loop() sampled the count. Stop
+    // advertising first so no new one can arrive, then look again: an
+    // accepted connection wins and the board stays on.
+    NimBLEDevice::stopAdvertising();
+    NimBLEServer* srv = NimBLEDevice::getServer();
+    if (srv && srv->getConnectedCount() > 0) {
+      Serial.println("[PWR] Idle: power-off skipped, client just connected");
+      return;  // next loop sees the connection and restarts the timers
+    }
+    Serial.println("[PWR] Idle: powering off");
+    powerOff();
+  }
+  if (idleMs + warnMs >= powerOffMs) {
+    int left = static_cast<int>((powerOffMs - idleMs + 999) / 1000);
+    if (countdownSec < 0) {
+      Serial.printf("[PWR] Idle: power-off in %d s\n", left);
+      uiSetScreenOn(true);
+    }
+    countdownSec = left;
+    return;
+  }
+  if (!idleScreenDone && idleMs >= screenOffMs) {
+    idleScreenDone = true;
+    if (uiIsScreenOn()) {
+      Serial.println("[PWR] Idle: screen off");
+      uiSetScreenOn(false, true);  // a touch wakes it
+    }
+  }
+}
+
+void powerLoop(bool bleConnected, bool paused) {
   pollPwr();
   pollBoot();
   pollBattery();
+  pollIdle(bleConnected, paused);
 }
+
+int powerOffCountdownSec() { return countdownSec; }
+int powerOffWarningSec() { return POWER_OFF_WARNING_S; }
 
 int  powerBatteryPercent() { return batteryPct; }
 bool powerIsCharging() { return charging; }

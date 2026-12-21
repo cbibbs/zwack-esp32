@@ -539,6 +539,7 @@ static void printStatus() {
 static void handleCommand(String line) {
   line.trim();
   if (line.isEmpty()) return;
+  powerNoteActivity();  // any console or touch command restarts the idle timers
 
   char cmd = tolower(line.charAt(0));
   String arg = line.substring(1);
@@ -637,7 +638,8 @@ void setup() {
   // On-board display + touch (Waveshare AMOLED env only; no-op elsewhere).
   // Touch actions arrive as console commands, so they go through handleCommand.
   uiBegin(handleCommand);
-  // PWR hold 2 s = power off, BOOT = screen on/off (Waveshare env only).
+  // PWR hold 2 s = power off, BOOT = screen on/off, idle screen-off and
+  // power-off (Waveshare env only).
   powerBegin();
 }
 
@@ -656,6 +658,8 @@ static void updateUi() {
   s.gradePct       = sim.simGradePct100 / 100.0f;
   s.batteryPct     = powerBatteryPercent();
   s.charging       = powerIsCharging();
+  s.powerOffInSec  = powerOffCountdownSec();
+  s.powerOffWarnSec = powerOffWarningSec();
   uiLoop(s);
 }
 
@@ -665,7 +669,7 @@ void loop() {
   static uint32_t lastStatus = 0;
 
   pollSerial();
-  powerLoop();
+  powerLoop(server->getConnectedCount() > 0, sim.paused);
   updateUi();
 
   uint32_t now = millis();
