@@ -201,6 +201,7 @@ static void pollBoot() {
   static bool     lastRaw   = false;
   static uint32_t rawSince  = 0;
   static uint32_t pressedAt = 0;
+  static bool     cancelled = false;  // this press already cancelled a countdown
 
   uint32_t now = millis();
   bool raw = digitalRead(PIN_BOOT_KEY) == LOW;
@@ -213,9 +214,15 @@ static void pollBoot() {
   stable = raw;
   if (stable) {
     pressedAt = now;
+    // During the power-off countdown BOOT cancels it as soon as it goes down
+    // (so a press in the last moment still counts), and its release doesn't
+    // toggle the screen.
+    cancelled = countdownSec >= 0;
+    if (cancelled) powerNoteActivity();
+  } else if (cancelled) {
+    cancelled = false;
   } else if (now - pressedAt <= BOOT_SHORT_MAX_MS) {
-    // During the power-off countdown BOOT only cancels it (the screen stays on).
-    if (countdownSec < 0) uiSetScreenOn(!uiIsScreenOn());
+    uiSetScreenOn(!uiIsScreenOn());
     powerNoteActivity();
   }
 }
@@ -279,6 +286,15 @@ static void pollIdle(bool connected, bool paused) {
   const uint32_t idleMs      = millis() - idleSince;
 
   if (idleMs >= powerOffMs) {
+    // A client may have connected after loop() sampled the count. Stop
+    // advertising first so no new one can arrive, then look again: an
+    // accepted connection wins and the board stays on.
+    NimBLEDevice::stopAdvertising();
+    NimBLEServer* srv = NimBLEDevice::getServer();
+    if (srv && srv->getConnectedCount() > 0) {
+      Serial.println("[PWR] Idle: power-off skipped, client just connected");
+      return;  // next loop sees the connection and restarts the timers
+    }
     Serial.println("[PWR] Idle: powering off");
     powerOff();
   }
