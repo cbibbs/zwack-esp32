@@ -44,6 +44,8 @@
 //
 // Burn-in protection (D-052): while connected the screen dims after a minute
 // without a touch, and the whole picture shifts by a few pixels once a minute.
+// Parts that never change are drawn dim and pills are rings, never solid
+// (D-055); live values stay bright.
 //
 // Buttons act when the finger lifts (or, for - / +, once held), so a swipe
 // that starts on a button does not press it.
@@ -127,6 +129,10 @@ static const uint16_t C_GREEN  = 0x07E0;
 static const uint16_t C_ORANGE = 0xFD20;
 static const uint16_t C_CYAN   = 0x07FF;
 static const uint16_t C_RED    = 0xF800;
+// Dim shades for parts that never change (burn-in, SPEC 6.1, D-055)
+static const uint16_t C_DIMGREY  = 0x4208;
+static const uint16_t C_DIMGREEN = 0x0400;
+static const uint16_t C_DIMCYAN  = 0x0410;
 
 // ---------------------------------------------------------------------------
 // Drivers
@@ -199,14 +205,13 @@ static void textCentered(const char* s, int16_t cx, int16_t cy, uint8_t size, ui
 
 static void pillButton(const Button& b, const char* label, bool active, uint16_t activeColor) {
   int16_t bx = b.x + 6, by = b.y + 6, bw = b.w - 12, bh = b.h - 12;
-  if (active) {
-    canvas->fillRoundRect(bx, by, bw, bh, bh / 2, activeColor);
-    textCentered(label, bx + bw / 2, by + bh / 2, 3, C_BLACK);
-  } else {
-    canvas->drawRoundRect(bx, by, bw, bh, bh / 2, C_GREY);
-    canvas->drawRoundRect(bx + 1, by + 1, bw - 2, bh - 2, bh / 2 - 1, C_GREY);
-    textCentered(label, bx + bw / 2, by + bh / 2, 3, C_WHITE);
-  }
+  // Never a solid fill: a filled pill's interior stays lit wherever the
+  // pixel shift moves it (D-055).
+  int rings = active ? 3 : 2;
+  uint16_t ring = active ? activeColor : C_DIMGREY;
+  for (int k = 0; k < rings; k++)
+    canvas->drawRoundRect(bx + k, by + k, bw - 2 * k, bh - 2 * k, bh / 2 - k, ring);
+  textCentered(label, bx + bw / 2, by + bh / 2, 3, active ? activeColor : C_GREY);
 }
 
 // Battery icon + percentage, centred on (cx, cy), text size 2 like rpm / km/h.
@@ -217,7 +222,7 @@ static void batteryGauge(int pct, bool charging, int16_t cx, int16_t cy) {
   bool have = pct >= 0;
   if (have) snprintf(label, sizeof(label), "%d%%", pct);
   else      strcpy(label, "USB");
-  uint16_t outline = have ? C_WHITE : C_GREY;
+  uint16_t outline = C_GREY;  // dim: it sits still for hours (D-055)
   uint16_t fill = C_GREEN;
   if (pct < 30) fill = C_ORANGE;
   if (pct < 15) fill = C_RED;
@@ -248,19 +253,19 @@ static void pageDots() {
   for (int i = 0; i < 2; i++) {
     int16_t x = 233 - 12 + i * 24;
     if (i == static_cast<int>(page)) {
-      canvas->fillCircle(x, cy, 6, C_WHITE);
+      canvas->fillCircle(x, cy, 6, C_GREY);
     } else {
-      canvas->drawCircle(x, cy, 5, C_GREY);
-      canvas->drawCircle(x, cy, 4, C_GREY);
+      canvas->drawCircle(x, cy, 5, C_DIMGREY);
+      canvas->drawCircle(x, cy, 4, C_DIMGREY);
     }
   }
 }
 
 static void roundButton(int16_t cx, int16_t cy, const char* label, bool pressed) {
   if (pressed) canvas->fillCircle(cx, cy, 46, C_DARK);
-  canvas->drawCircle(cx, cy, 46, C_GREY);
-  canvas->drawCircle(cx, cy, 45, C_GREY);
-  textCentered(label, cx, cy, 6, C_WHITE);
+  canvas->drawCircle(cx, cy, 46, C_DIMGREY);
+  canvas->drawCircle(cx, cy, 45, C_DIMGREY);
+  textCentered(label, cx, cy, 6, C_GREY);
 }
 
 // ---------------------------------------------------------------------------
@@ -273,7 +278,7 @@ static void renderMain(const UiState& s) {
 
   // Connection status
   textCentered(s.connected ? "CONNECTED" : "ADVERTISING", 233, 62, 3,
-               s.connected ? C_GREEN : C_GREY);
+               s.connected ? C_DIMGREEN : C_GREY);
 
   // Battery, just under the connection status
   batteryGauge(s.batteryPct, s.charging, 233, 94);
@@ -316,7 +321,7 @@ static void renderMain(const UiState& s) {
 
 static void renderCadence(const UiState& s) {
   char buf[32];
-  textCentered("CADENCE", 233, 62, 3, C_CYAN);
+  textCentered("CADENCE", 233, 62, 3, C_DIMCYAN);
   batteryGauge(s.batteryPct, s.charging, 233, 94);
   snprintf(buf, sizeof(buf), "power %d W", s.powerW);
   textCentered(buf, 233, 124, 3, C_GREY);

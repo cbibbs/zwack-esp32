@@ -222,6 +222,10 @@ Burn-in protection for the AMOLED:
   back to full brightness.
 * The whole picture moves a few pixels once a minute, so nothing sits on the
   same pixels for hours.
+* Buttons are rings, never solid: an active toggle (ERG, GO, a cadence
+  preset) is a coloured ring with a coloured label. Parts that never change
+  (`CONNECTED`, the battery, the - / + rings, the page dots) are drawn dim;
+  live numbers stay bright.
 * Resuming while connected (GO, `x` or Zwift) turns a paused-dark screen back
   on.
 
