@@ -179,7 +179,7 @@ A change of profile (pausing or resuming) is a command, so it also restarts the 
 6. In a Zwift ERG workout, the reported power follows the target with ERG-follow on, and the manual value with it off.
 7. In free ride, grade changes arrive and are logged. (All of 1 to 8 verified on 2026-12-11.)
 8. (Step 4) The display shows live values and touch changes power, without breaking 1 to 7.
-9. (Idle, section 6.1) With Zwift disconnected and not paused, the screen turns off after 2 min and the board powers off after 10 min, with the countdown for the last 30 s; paused, after 30 s and 3 min. A tap on the dark screen wakes it without pressing a button, Zwift connecting wakes it, and any touch cancels the countdown. While Zwift is connected it never powers off; the screen dims after 1 min without a touch and turns off after 2 min if paused. The picture shifts by a few pixels once a minute.
+9. (Idle, section 6.1) With Zwift disconnected and not paused, the screen turns off after 2 min and the board powers off after 10 min, with the countdown for the last 30 s; paused, after 30 s and 3 min. A tap on the dark screen wakes it without pressing a button, Zwift connecting wakes it, and any touch cancels the countdown. While Zwift is connected it never powers off; the screen dims after 1 min without a touch and turns off after 2 min if paused. The picture shifts by a few pixels once a minute. (Verified on the board by Christopher on 2026-12-20 with shortened timers, D-053.)
 
 ## 8. Plan and ownership
 
