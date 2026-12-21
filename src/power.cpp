@@ -222,7 +222,8 @@ static void pollBoot() {
   } else if (cancelled) {
     cancelled = false;
   } else if (now - pressedAt <= BOOT_SHORT_MAX_MS) {
-    uiSetScreenOn(!uiIsScreenOn());
+    // A countdown that started while BOOT was held: just cancel it.
+    if (countdownSec < 0) uiSetScreenOn(!uiIsScreenOn());
     powerNoteActivity();
   }
 }
